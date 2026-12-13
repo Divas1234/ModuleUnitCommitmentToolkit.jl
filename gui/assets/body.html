@@ -1,0 +1,106 @@
+
+<div class="header">
+  <div class="header-left"><h1>ModuleUnitCommitmentToolkit &middot; Performance &amp; Results Workbench</h1><span>Benchmark UC &middot; Benders &middot; CCG &middot; Standard PCM &middot; Clustered PCM &middot; Adaptive Overlap &middot; Clustered Adaptive</span></div>
+  <div class="theme-switcher" id="theme-switcher"></div>
+</div>
+
+<div class="nav" id="nav"></div>
+
+<div class="main">
+
+<div id="tab-overview" class="tab active">
+  <div class="metrics" id="overview-metrics"></div>
+  <div class="card">
+    <h2>Stochastic UC Methods &mdash; Performance &amp; Result Matrix</h2>
+    <div class="ctrl">
+      <label>Run</label><select id="ov-run"></select>
+      <label>Algorithm Filter</label><select id="ov-algo"><option value="">All Algorithms</option></select>
+    </div>
+    <div class="perf-grid-2">
+      <div class="perf-card"><h3>Solve Time (s) by Algorithm &amp; Scenarios</h3><div id="ov-chart-time" class="plot-mini"></div></div>
+      <div class="perf-card"><h3>Optimality Gap (Log Scale)</h3><div id="ov-chart-gap" class="plot-mini"></div></div>
+      <div class="perf-card"><h3>Objective Value (Lower vs Upper Bound)</h3><div id="ov-chart-obj" class="plot-mini"></div></div>
+      <div class="perf-card"><h3>Peak Memory Usage (RAM MB)</h3><div id="ov-chart-ram" class="plot-mini"></div></div>
+    </div>
+  </div>
+  <div class="card"><h2>Algorithm Comparison Summary</h2><div style="overflow-x:auto;max-height:460px;overflow-y:auto;"><table id="summary-table"></table></div></div>
+</div>
+
+<div id="tab-pcm" class="tab">
+  <div class="metrics" id="pcm-metrics"></div>
+  <div class="card">
+    <h2>PCM Multi-Method Performance &amp; Solution Comparison <span id="pcm-source-tag" class="source-tag"></span></h2>
+    <div class="ctrl">
+      <label>Scale / Dataset</label><select id="pcm-dataset"></select>
+      <label>Load Profile</label>
+      <select id="pcm-profile">
+        <option value="">All Profiles</option>
+        <option value="baseline">Baseline</option>
+        <option value="smooth">Smooth</option>
+        <option value="extreme_ramp">Extreme Ramp</option>
+      </select>
+    </div>
+    <div class="view-tabs" id="pcm-view-tabs"></div>
+    <div class="perf-grid-2">
+      <div class="perf-card"><h3 id="pcm-chart1-title">Solve Time (s)</h3><div id="pcm-chart1" class="plot-dual"></div></div>
+      <div class="perf-card"><h3 id="pcm-chart2-title">Speedup Ratio vs Standard PCM</h3><div id="pcm-chart2" class="plot-dual"></div></div>
+    </div>
+    <div class="data-block">
+      <h3>Detailed PCM Performance &amp; Economic Metrics</h3>
+      <div class="table-panel" style="max-height:420px;"><table id="pcm-table"></table></div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-quality" class="tab">
+  <div class="card"><h2>Results &amp; Charts</h2>
+    <div class="ctrl"><label>Run</label><select id="ql-run"></select><label>Algorithm</label><select id="ql-algo"><option value="">All</option></select><label>Scenarios</label><select id="ql-scen"><option value="">All</option></select></div>
+    <div class="view-tabs" id="ql-view-tabs"></div>
+    <div class="chart-stage"><div id="ql-plot" class="plot-div"></div></div>
+    <div class="table-stack">
+      <div class="data-block"><h3>Power Balance Quality</h3><div class="table-panel tight"><table id="ql-quality-table"></table></div></div>
+      <div class="data-block"><h3>Iteration History</h3><div class="table-panel"><table id="ql-iter-table"></table></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-schedule" class="tab">
+  <div class="card"><h2>Schedule Details</h2>
+    <div class="ctrl"><label>Run</label><select id="sc-run"></select><label>Algorithm</label><select id="sc-algo"></select></div>
+    <div class="sched-tabs" id="sc-tabs"></div>
+    <div class="chart-stage"><div id="sc-plot" class="plot-div"></div></div>
+    <div class="table-panel"><table id="sc-table"></table></div>
+  </div>
+</div>
+
+<div id="tab-reports" class="tab">
+  <div class="reports-shell">
+    <div class="card"><h2>Report Charts</h2>
+      <div class="report-toolbar">
+        <label>Run</label><select id="svg-run"></select>
+        <div class="svg-tools">
+          <button class="svg-tool" id="svg-zoom-out" title="Zoom out">-</button>
+          <button class="svg-tool" id="svg-zoom-reset" title="Reset zoom">1x</button>
+          <button class="svg-tool" id="svg-zoom-in" title="Zoom in">+</button>
+        </div>
+      </div>
+      <div class="chart-tabs" id="svg-chart-tabs"></div>
+      <div id="svg-display" class="report-svg-wrap"><div class="empty-state">No SVG</div></div>
+    </div>
+    <div class="card"><h2>Benchmark Reports</h2>
+      <div class="report-toolbar"><label>Run</label><select id="rp-run"></select></div>
+      <div id="rp-content" class="report-body"></div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-settings" class="tab">
+  <div class="card"><h2>Runtime Configuration</h2>
+    <div class="save-bar"><button id="save-config-btn" onclick="saveConfig()">Save Changes</button><span class="msg" id="save-msg"></span></div>
+    <div class="settings-grid" id="settings-grid"></div>
+  </div>
+</div>
+<!-- __RUN_HTML__ -->
+
+</div>
+

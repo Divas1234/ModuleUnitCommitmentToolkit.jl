@@ -11,11 +11,11 @@ const TABS = [
 ];
 const ACOL = {
   benchmark_uc:'#3b82f6', benders:'#ef4444', ccg:'#10b981',
-  standard:'#64748b', clustered_pcm:'#f59e0b', adaptive_overlap:'#06b6d4', clustered_adaptive_overlap:'#8b5cf6'
+  benchmark:'#2563eb', standard:'#64748b', clustered_pcm:'#f59e0b', adaptive_overlap:'#06b6d4', clustered_adaptive_overlap:'#8b5cf6'
 };
 const ALABEL = {
   benchmark_uc:'Benchmark UC', benders:'Benders', ccg:'CCG',
-  standard:'Standard PCM', clustered_pcm:'Clustered PCM',
+  benchmark:'Integrated UC', standard:'Standard PCM', clustered_pcm:'Clustered PCM',
   adaptive_overlap:'Adaptive Overlap', clustered_adaptive_overlap:'Clustered Adaptive'
 };
 const C10 = ['#3b82f6','#ef4444','#10b981','#f59e0b','#06b6d4','#8b5cf6','#ec4899','#14b8a6','#f97316','#6366f1'];
@@ -31,7 +31,15 @@ let themeObserver = null;
 
 function $(id){return document.getElementById(id);}
 function fmt(n,d){if(n===null||n===undefined||n==='')return'—';const v=Number(n);return Number.isNaN(v)?String(n):v.toFixed(d===undefined?2:d);}
-function pl(id){const d=document.getElementById(id);if(d)Plotly.purge(d);return d;}
+function clearPlot(id){
+  const d=document.getElementById(id);
+  if(!d)return null;
+  d.querySelectorAll('.js-plotly-plot').forEach(function(p){if(p!==d){try{Plotly.purge(p);}catch(e){}}});
+  try{Plotly.purge(d);}catch(e){}
+  d.innerHTML='';
+  return d;
+}
+function pl(id){return clearPlot(id);}
 function getPlotTheme(){
   const dark=isDarkTheme();
   return {
@@ -81,6 +89,16 @@ function init(){
   buildThemeSwitcher();buildNav();
   initThemeWatcher();
   renderOverview();renderPcm();renderQuality();renderSchedule();renderReports();renderSettings();
+  refreshLiveConfig();
+}
+
+function refreshLiveConfig(){
+  if(typeof window==='undefined'||window.location.protocol==='file:')return;
+  const headers={};
+  if(typeof GUI_TOKEN!=='undefined'&&GUI_TOKEN)headers.Authorization='Bearer '+GUI_TOKEN;
+  fetch('/api/config',{headers:headers}).then(function(r){return r.ok?r.json():null;}).then(function(cfg){
+    if(cfg&&Array.isArray(cfg.sections)){DATA.config=cfg;renderSettings();}
+  }).catch(function(){});
 }
 
 const THEMES=[{id:'',label:'Default',color:'#2563eb'},{id:'dark',label:'Dark',color:'#1f2937'},{id:'forest',label:'Forest',color:'#059669'},{id:'sunset',label:'Sunset',color:'#ea580c'},{id:'ocean',label:'Ocean',color:'#0284c7'}];
@@ -159,7 +177,7 @@ function renderOverviewCharts(){
   if(algoFilter)rows=rows.filter(function(r){return r[0]===algoFilter;});
   const ids=['ov-chart-time','ov-chart-gap','ov-chart-obj','ov-chart-ram'];
   if(!rows.length){
-    ids.forEach(function(id){const el=$(id);if(el)el.innerHTML='<div class="empty-state" style="height:310px;display:flex;align-items:center;justify-content:center;">No UC comparison run selected. Run UC Benchmark or check PCM Benchmark tab.</div>';});
+    ids.forEach(function(id){const el=clearPlot(id);if(el)el.innerHTML='<div class="empty-state" style="height:310px;display:flex;align-items:center;justify-content:center;">No UC comparison run selected. Run UC Benchmark or check PCM Benchmark tab.</div>';});
     return;
   }
   const xLabels=rows.map(function(r){return(ALABEL[r[0]]||r[0])+' ('+r[1]+'s)';});
@@ -264,7 +282,7 @@ function renderPcmView(){
   ].join('');
 
   const profiles=Array.from(new Set(rows.map(function(r){return r.profile;})));
-  const methods=['standard','clustered_pcm','adaptive_overlap','clustered_adaptive_overlap'].filter(function(m){return rows.some(function(r){return r.method===m;});});
+  const methods=['benchmark','standard','clustered_pcm','adaptive_overlap','clustered_adaptive_overlap'].filter(function(m){return rows.some(function(r){return r.method===m;});});
 
   if(pcmActiveView==='perf'){
     $('pcm-chart1-title').textContent='Simulation Solve Time (s) — Lower is Better';
@@ -384,8 +402,8 @@ function renderPcmView(){
 
 // ============ QUALITY ============
 function renderQuality(){
-  const runs=Object.keys(DATA.qualities).sort();
-  $('ql-run').innerHTML=runs.map(function(r){return'<option>'+r+'</option>';}).join('');
+  const runs=Object.keys(DATA.qualities||{}).sort();
+  $('ql-run').innerHTML=runs.length?runs.map(function(r){return'<option value="'+escapeHTML(r)+'">'+escapeHTML(r)+'</option>';}).join(''):'<option value="">No local runs</option>';
   $('ql-run').onchange=function(){updateQualFilters();switchQl();renderQualTables();};
   $('ql-algo').onchange=function(){switchQl();renderQualTables();};
   $('ql-scen').onchange=function(){switchQl();renderQualTables();};
@@ -395,7 +413,7 @@ function renderQuality(){
 function buildQlViewTabs(){
   const views=[{id:'curtailment',label:'Curtailment'},{id:'gap',label:'Gap'},{id:'runtime',label:'Runtime'},{id:'ram',label:'RAM'},{id:'convergence',label:'Convergence'},{id:'bounds',label:'Bounds'}];
   $('ql-view-tabs').innerHTML=views.map(function(v){return'<button class="view-tab'+(v.id===qlActive?' active':'')+'" data-view="'+v.id+'">'+v.label+'</button>';}).join('');
-  $('ql-view-tabs').onclick=function(e){const b=e.target.closest('.view-tab');if(!b)return;qlActive=b.dataset.view;document.querySelectorAll('.view-tab').forEach(function(x){x.classList.remove('active');});b.classList.add('active');switchQl();};
+  $('ql-view-tabs').onclick=function(e){const b=e.target.closest('.view-tab');if(!b)return;qlActive=b.dataset.view;document.querySelectorAll('#ql-view-tabs .view-tab').forEach(function(x){x.classList.remove('active');});b.classList.add('active');switchQl();};
   switchQl();
 }
 
@@ -404,14 +422,14 @@ function getQlItRows(){var r=$('ql-run').value,a=$('ql-algo').value,s=$('ql-scen
 
 function switchQl(){
   const run=$('ql-run')?.value,algo=$('ql-algo')?.value,scen=$('ql-scen')?.value;
+  clearPlot('ql-plot');
   if(qlActive==='curtailment'){
     const rows=(DATA.qualities[run]||[]).slice(1).filter(function(r){return(!algo||r[0]===algo)&&(!scen||r[1]===scen);});
     if(!rows.length){$('ql-plot').innerHTML='<div class="empty-state">No data</div>';return;}
-    const layout={height:480,yaxis:{title:'Curtailment (MW)'},barmode:'group'};
-    Plotly.newPlot(pl('ql-plot'),[
+    show('ql-plot',[
       {type:'bar',x:rows.map(function(r){return r[0]+'-'+r[1]+'s';}),y:rows.map(function(r){return +r[4];}),name:'Wind Curtailment',marker:{color:'#91cc75'}},
       {type:'bar',x:rows.map(function(r){return r[0]+'-'+r[1]+'s';}),y:rows.map(function(r){return +r[3];}),name:'Load Curtailment',marker:{color:'#ee6666'}}
-    ],Object.assign({margin:PLMARGIN,hovermode:'x unified',legend:{orientation:'h',y:-0.2},xaxis:{tickfont:{size:10}},yaxis:{tickfont:{size:10},title:{font:{size:11}}}},layout));
+    ],{yaxis:{title:'Curtailment (MW)'},barmode:'group'});
   }else if(qlActive==='gap'){
     const rows=getQlSumRows();
     if(!rows.length){$('ql-plot').innerHTML='<div class="empty-state">No data</div>';return;}
@@ -466,17 +484,23 @@ function renderQualTables(){
 
 // ============ SCHEDULE ============
 function renderSchedule(){
-  const runs=Object.keys(DATA.scheduling).sort();
-  $('sc-run').innerHTML=runs.map(function(r){return'<option>'+r+'</option>';}).join('');
+  const runs=Object.keys(DATA.scheduling||{}).sort();
+  $('sc-run').innerHTML=runs.length?runs.map(function(r){return'<option value="'+escapeHTML(r)+'">'+escapeHTML(r)+'</option>';}).join(''):'<option value="">No local runs</option>';
   $('sc-run').onchange=updateScAlgo;
-  $('sc-algo').onchange=function(){buildScTabs();switchSc();};
-  buildScTabs();if(runs.length)updateScAlgo();
+  $('sc-algo').onchange=buildScTabs;
+  if(runs.length)updateScAlgo();
+  else{$('sc-algo').innerHTML='';$('sc-tabs').innerHTML='';clearPlot('sc-plot');$('sc-plot').innerHTML='<div class="empty-state">No schedule data</div>';$('sc-table').innerHTML='';}
 }
 
-function updateScAlgo(){const run=$('sc-run').value;const algos=Object.keys(DATA.scheduling[run]||{}).sort();$('sc-algo').innerHTML=algos.map(function(a){return'<option>'+a+'</option>';}).join('');buildScTabs();switchSc();}
+function updateScAlgo(){
+  const run=$('sc-run').value;
+  const algos=Object.keys((DATA.scheduling||{})[run]||{}).sort();
+  $('sc-algo').innerHTML=algos.map(function(a){return'<option value="'+escapeHTML(a)+'">'+escapeHTML(a)+'</option>';}).join('');
+  buildScTabs();
+}
 
 function buildScTabs(){
-  const run=$('sc-run').value,algo=$('sc-algo').value,sched=(DATA.scheduling[run]||{})[algo]||{};
+  const run=$('sc-run').value,algo=$('sc-algo').value,sched=((DATA.scheduling||{})[run]||{})[algo]||{};
   const tabs=[];
   if(sched['generator_dispatch'])tabs.push({id:'dispatch',label:'Generator Dispatch'});
   if(sched['unit_commitment_status'])tabs.push({id:'uc_status',label:'UC Status'});
@@ -486,16 +510,17 @@ function buildScTabs(){
   if(sched['unit_startup_shutdown_decisions'])tabs.push({id:'startup',label:'Startup/Shutdown'});
   if(sched['schedule_commitment_result'])tabs.push({id:'commit_txt',label:'Commitment Report'});
   if(sched['reserve_schedule'])tabs.push({id:'reserve',label:'Reserves'});
-  if(!tabs.length){$('sc-tabs').innerHTML='';return;}
+  if(!tabs.length){$('sc-tabs').innerHTML='';clearPlot('sc-plot');$('sc-plot').innerHTML='<div class="empty-state">No schedule data</div>';$('sc-table').innerHTML='';return;}
   if(!tabs.find(function(t){return t.id===scActive;}))scActive=tabs[0].id;
   $('sc-tabs').innerHTML=tabs.map(function(t){return'<button class="sched-tab'+(t.id===scActive?' active':'')+'" data-sc="'+t.id+'">'+t.label+'</button>';}).join('');
-  $('sc-tabs').onclick=function(e){const b=e.target.closest('.sched-tab');if(!b)return;scActive=b.dataset.sc;document.querySelectorAll('.sched-tab').forEach(function(x){x.classList.remove('active');});b.classList.add('active');switchSc();};
+  $('sc-tabs').onclick=function(e){const b=e.target.closest('.sched-tab');if(!b)return;scActive=b.dataset.sc;document.querySelectorAll('#sc-tabs .sched-tab').forEach(function(x){x.classList.remove('active');});b.classList.add('active');switchSc();};
   switchSc();
 }
 
 function switchSc(){
-  const run=$('sc-run').value,algo=$('sc-algo').value,sched=(DATA.scheduling[run]||{})[algo]||{};
-  $('sc-table').innerHTML='';Plotly.purge('sc-plot');
+  const run=$('sc-run').value,algo=$('sc-algo').value,sched=((DATA.scheduling||{})[run]||{})[algo]||{};
+  $('sc-table').innerHTML='';
+  clearPlot('sc-plot');
 
   if(scActive==='dispatch'){
     const rows=sched['generator_dispatch'];if(!rows||rows.length<2){$('sc-plot').innerHTML='<div class="empty-state">No dispatch data</div>';return;}
@@ -519,9 +544,10 @@ function switchSc(){
     const others=rows.slice(1).filter(function(r){return +r[1]!==0&&r[0]!=='total_cost';});
     const total=rows.slice(1).find(function(r){return r[0]==='total_cost';});
     $('sc-plot').innerHTML='<div class="cost-grid"><div id="sc-pie" class="plot-div"></div><div id="sc-bar" class="plot-div"></div></div>';
+    const thm=getPlotTheme();
     const names=others.map(function(r){return r[0].replace(/_/g,' ').replace(/cost/g,'');});
-    Plotly.newPlot('sc-pie',[{type:'pie',labels:names,values:others.map(function(r){return +r[1];}),marker:{colors:C10},textinfo:'label+percent',textfont:{size:10}}],{height:480,margin:{l:10,r:10,t:10,b:10}},PLCFG);
-    Plotly.newPlot('sc-bar',[{type:'bar',y:others.map(function(r){return r[0];}),x:others.map(function(r){return +r[1];}),orientation:'h',marker:{color:others.map(function(_,i){return C10[i%C10.length];})}}],{height:480,margin:{l:140,r:15,t:10,b:30},xaxis:{title:'Cost'}},PLCFG);
+    Plotly.newPlot('sc-pie',[{type:'pie',labels:names,values:others.map(function(r){return +r[1];}),marker:{colors:C10},textinfo:'label+percent',textfont:{size:10,color:thm.font.color}}],{height:480,margin:{l:10,r:10,t:16,b:16},paper_bgcolor:thm.paper_bgcolor,plot_bgcolor:thm.plot_bgcolor,font:thm.font},PLCFG);
+    Plotly.newPlot('sc-bar',[{type:'bar',y:others.map(function(r){return r[0];}),x:others.map(function(r){return +r[1];}),orientation:'h',marker:{color:others.map(function(_,i){return C10[i%C10.length];})}}],{height:480,margin:{l:155,r:20,t:16,b:46},paper_bgcolor:thm.paper_bgcolor,plot_bgcolor:thm.plot_bgcolor,font:thm.font,xaxis:{title:'Cost',gridcolor:thm.gridcolor,rangemode:'tozero'},yaxis:{gridcolor:thm.gridcolor}},PLCFG);
     var th='<thead><tr><th>Component</th><th>Value</th></tr></thead><tbody>';
     if(total)th+='<tr><td><strong>'+total[0]+'</strong></td><td><strong>'+fmt(total[1],2)+'</strong></td></tr>';
     others.forEach(function(r){th+='<tr><td>'+r[0]+'</td><td>'+fmt(r[1],2)+'</td></tr>';});th+='</tbody>';$('sc-table').innerHTML=th;
@@ -646,15 +672,17 @@ function applyReportTheme(){
 // ============ SETTINGS ============
 function renderSettings(){
   const cfg=DATA.config;if(!cfg||!cfg.sections)return;
-  const lm={boundary:'Boundary',common:'Common',model:'Model',benders:'Benders','benders.cuts':'Benders \\u2014 Cuts','benders.subproblems':'Benders \\u2014 Subproblems',ccg:'CCG',dro:'DRO',frequency:'Frequency',test:'Test'};
   const bySec={};cfg.sections.forEach(function(sec){bySec[sec.name]=sec.fields||[];});
-  const inputSections=collectSections(cfg.sections,function(sec,f){return classifySetting(sec.name,f)==='input';});
-  const testSections=collectSections(cfg.sections,function(sec,f){return classifySetting(sec.name,f)==='testing';});
+  const algoReserved={'benders':1,'benders.cuts':1,'benders.subproblems':1,'ccg':1,'dro':1};
+  const nonAlgoSections=cfg.sections.filter(function(sec){return !algoReserved[sec.name];});
   const modelLinearKeys=['MODEL_IS_PIECE_LINEAR','MODEL_NUM_SEGMENTS','MODEL_ALPHA','MODEL_BETA'];
-  const modelLinear=collectSections(cfg.sections,function(sec,f){return modelLinearKeys.indexOf(f.key)>=0;});
-  const modelFrequency=collectSections(cfg.sections,function(sec,f){return String(sec.name).toLowerCase()==='frequency';});
-  const modelBase=collectSections(cfg.sections,function(sec,f){return classifySetting(sec.name,f)==='model'&&modelLinearKeys.indexOf(f.key)<0&&String(sec.name).toLowerCase()!=='frequency';});
-  const bendersSections=['benders','benders.cuts','benders.subproblems'].map(function(name){return{name:name,fields:bySec[name]||[]};}).filter(function(sec){return sec.fields.length;});
+  const inputSections=collectSections(nonAlgoSections,function(sec,f){return classifySetting(sec.name,f)==='input';});
+  const testSections=collectSections(nonAlgoSections,function(sec,f){return classifySetting(sec.name,f)==='testing';});
+  const modelLinear=collectSections(nonAlgoSections,function(sec,f){return modelLinearKeys.indexOf(f.key)>=0;});
+  const modelFrequency=collectSections(nonAlgoSections,function(sec,f){return String(sec.name).toLowerCase()==='frequency';});
+  const modelBase=collectSections(nonAlgoSections,function(sec,f){return classifySetting(sec.name,f)==='model'&&modelLinearKeys.indexOf(f.key)<0&&String(sec.name).toLowerCase()!=='frequency';});
+  const extraAlgo=collectSections(nonAlgoSections,function(sec,f){return classifySetting(sec.name,f)==='algorithm';});
+  const bendersSections=['benders','benders.cuts','benders.subproblems'].map(function(name){return{name:name,fields:bySec[name]||[]};}).concat(extraAlgo).filter(function(sec){return sec.fields.length;});
   const ccgSections=['ccg','dro'].map(function(name){return{name:name,fields:bySec[name]||[]};}).filter(function(sec){return sec.fields.length;});
 
   var html='';
@@ -689,8 +717,9 @@ function classifySetting(sectionName,f){
   const sec=String(sectionName||'').toLowerCase();
   const key=String(f.key||'').toUpperCase();
   if(sec==='test'||key.indexOf('TEST')>=0||key.indexOf('BENCHMARK')>=0||key.indexOf('IEEE')>=0||key.indexOf('CASE')>=0)return'testing';
-  if(sec==='boundary'||key.indexOf('PATH')>=0||key.indexOf('EXCEL')>=0||key.indexOf('SOURCE')>=0||key.indexOf('INPUT')>=0||key.indexOf('SAMPLE')>=0||key.indexOf('LOAD')>=0)return'input';
-  if(sec==='model'||sec==='frequency'||key.indexOf('MODEL_')===0||key.indexOf('FREQUENCY_')===0||key.indexOf('NETWORK')>=0||key.indexOf('SYSTEM')>=0||key.indexOf('THERMAL')>=0||key.indexOf('WIND')>=0||key.indexOf('BESS')>=0||key.indexOf('COEFFICIENT')>=0||key.indexOf('BASE')>=0)return'model';
+  if(sec==='model'||sec==='frequency'||key.indexOf('MODEL_')===0||key.indexOf('FREQUENCY_')===0)return'model';
+  if(sec==='boundary'||key.indexOf('PATH')>=0||key.indexOf('EXCEL')>=0||key.indexOf('SOURCE')>=0||key.indexOf('INPUT')>=0||key.indexOf('SAMPLE')>=0)return'input';
+  if(key.indexOf('NETWORK')>=0||key.indexOf('SYSTEM')>=0||key.indexOf('THERMAL')>=0||key.indexOf('WIND')>=0||key.indexOf('BESS')>=0||key.indexOf('COEFFICIENT')>=0||key.indexOf('BASE')>=0)return'model';
   return'algorithm';
 }
 
@@ -740,7 +769,7 @@ async function saveConfig(){
   const btn=$('save-config-btn'),msg=$('save-msg');btn.disabled=true;msg.className='msg';msg.textContent='Saving...';
   const u={};let invalid=null;document.querySelectorAll('[data-key]').forEach(function(el){const k=el.dataset.key;if(el.type==='checkbox')u[k]=el.checked;else if(el.type==='number'){const v=Number(el.value);if(el.value===''||Number.isNaN(v))invalid=k;else u[k]=v;}else u[k]=el.value;});
   if(invalid){msg.className='msg err';msg.textContent='Invalid numeric value: '+invalid;btn.disabled=false;return;}
-  try{const r=await apiFetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(u)});if(r.ok){msg.className='msg ok';msg.textContent='Saved.';}else{let detail='';try{const err=await r.json();detail=err.error?': '+err.error:'';}catch(e){}msg.className='msg err';msg.textContent='Save failed: '+r.status+detail;}}catch(e){msg.className='msg err';msg.textContent='Save failed - server running?';}
+  try{const r=await apiFetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(u)});if(r.ok){if(DATA.config&&DATA.config.sections){DATA.config.sections.forEach(function(sec){(sec.fields||[]).forEach(function(f){if(Object.prototype.hasOwnProperty.call(u,f.key))f.value=u[f.key];});});}msg.className='msg ok';msg.textContent='Saved.';}else{let detail='';try{const err=await r.json();detail=err.error?': '+err.error:'';}catch(e){}msg.className='msg err';msg.textContent='Save failed: '+r.status+detail;}}catch(e){msg.className='msg err';msg.textContent='Save failed - server running?';}
   btn.disabled=false;setTimeout(function(){msg.textContent='';},3000);
 }
 /* __RUN_JS__ */

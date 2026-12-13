@@ -16,7 +16,7 @@ using ModuleUnitCommitmentToolkit
 function main(
     args = ARGS;
     scenario_limit::Int = 2,
-    show_constraints::Bool = false,     # [1] 哪条约束进来了
+    show_constraints::Bool = false,     # [1] 哪条约束进来
     show_integrity::Bool = false,       # [2] 建模后整体完整性测试结果
     show_solver_log::Bool = false,      # [3] 开始计算/优化时间戳与实时求解日志
     show_results::Bool = true,          # [4] 优化后关键结果与分项成本

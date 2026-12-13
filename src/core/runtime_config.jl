@@ -23,7 +23,10 @@ Read an `Int64` environment variable with a fallback default.
 function uc_env_int(name::AbstractString, default::Int64)
     raw = strip(get(ENV, String(name), ""))
     isempty(raw) && return default
-    return parse(Int64, raw)
+    value = tryparse(Int64, raw)
+    value === nothing &&
+        throw(ArgumentError("Environment variable $(name)='$(raw)' is not a valid Int64"))
+    return value
 end
 
 """
@@ -34,7 +37,10 @@ Read a `Float64` environment variable with a fallback default.
 function uc_env_float(name::AbstractString, default::Float64)
     raw = strip(get(ENV, String(name), ""))
     isempty(raw) && return default
-    return parse(Float64, raw)
+    value = tryparse(Float64, raw)
+    value === nothing &&
+        throw(ArgumentError("Environment variable $(name)='$(raw)' is not a valid Float64"))
+    return value
 end
 
 """

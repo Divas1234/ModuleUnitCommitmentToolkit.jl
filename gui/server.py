@@ -22,16 +22,30 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import threading
 import time
 import tomllib
+from collections import deque
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / 'config' / 'runtime_config.toml'
+SF_DATALESS = getattr(stat, 'SF_DATALESS', 0x40000000)
+
+
+def _config_path():
+    """Resolve the runtime config path, honoring MODULE_UC_CONFIG_FILE.
+
+    Keep this in sync with build_html._config_path and the Julia
+    `load_runtime_config!` loader so the GUI reads/writes the same file the
+    solver actually uses.
+    """
+    override = os.environ.get("MODULE_UC_CONFIG_FILE", "").strip()
+    return Path(override) if override else CONFIG_PATH
 VALID_TASKS = (
     "boundary",
     "benchmark",
@@ -46,12 +60,14 @@ VALID_TASKS = (
     "tests",
 )
 VALID_PCM_PROFILES = ("baseline", "smooth", "extreme_ramp", "all")
-JULIA_STARTUP_TIMEOUT = 60
 JULIA_RUN_TIMEOUT = 3600
+JULIA_STATUS_TTL = 30.0
+OUTPUT_MAX_LINES = 8000
 ANSI_RE = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
 SCENARIO_COUNTS_RE = re.compile(r'^[1-9][0-9]*(,[1-9][0-9]*)*$')
 MAX_REQUEST_BYTES = 1_048_576
 RATE_LIMIT_WINDOW = 60.0
+RATE_STATE_MAX_KEYS = 1024
 API_RATE_LIMIT = 120
 RUN_RATE_LIMIT = 10
 GUI_HOST = os.environ.get("MODULE_UC_GUI_HOST", "127.0.0.1")
@@ -111,6 +127,12 @@ def allow_request(handler, bucket, limit):
     now = time.monotonic()
     key = rate_limit_key(handler, bucket)
     with RATE_LOCK:
+        # Opportunistically evict stale buckets so RATE_STATE does not grow
+        # without bound across long-running servers and many client addrs.
+        if len(RATE_STATE) > RATE_STATE_MAX_KEYS:
+            for existing in list(RATE_STATE):
+                if not any(now - stamp < RATE_LIMIT_WINDOW for stamp in RATE_STATE[existing]):
+                    del RATE_STATE[existing]
         timestamps = [stamp for stamp in RATE_STATE.get(key, []) if now - stamp < RATE_LIMIT_WINDOW]
         if len(timestamps) >= limit:
             RATE_STATE[key] = timestamps
@@ -160,8 +182,35 @@ def _output_root():
     return Path(override) if override else (ROOT / "output")
 
 
-def check_julia():
-    """Return (ok, msg). Checks if `julia` is available and responsive."""
+def _is_dataless(path):
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return bool(getattr(st, "st_flags", 0) & SF_DATALESS)
+
+
+def _ensure_index_html():
+    index_path = ROOT / "gui" / "index.html"
+    if index_path.exists() and not _is_dataless(index_path):
+        return True
+    try:
+        import sys
+        r = subprocess.run(
+            [sys.executable, str(ROOT / "gui" / "build_html.py")],
+            capture_output=True, text=True, timeout=60, cwd=str(ROOT),
+        )
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+_JULIA_STATUS = {"at": 0.0, "ok": False, "msg": ""}
+_JULIA_STATUS_LOCK = threading.Lock()
+
+
+def _probe_julia():
+    """Uncached Julia availability probe (spawns a subprocess, up to 15s)."""
     julia = _resolve_julia_bin()
     if not julia:
         return False, "`julia` not found in PATH. Install Julia (https://julialang.org) and ensure it is on $PATH."
@@ -184,6 +233,22 @@ def check_julia():
     except OSError as e:
         return False, f"Cannot execute Julia at {julia}: {e}"
 
+
+def check_julia(force=False):
+    """Return (ok, msg) for Julia availability, memoized for JULIA_STATUS_TTL.
+
+    The probe spawns a `julia -v` subprocess (up to 15s). Memoizing keeps the
+    HTTP handler threads and RunManager.start from blocking on repeated probes;
+    the startup check warms the cache so the first GUI click is instant.
+    """
+    now = time.monotonic()
+    with _JULIA_STATUS_LOCK:
+        if not force and _JULIA_STATUS["at"] and (now - _JULIA_STATUS["at"]) < JULIA_STATUS_TTL:
+            return _JULIA_STATUS["ok"], _JULIA_STATUS["msg"]
+        ok, msg = _probe_julia()
+        _JULIA_STATUS.update(at=time.monotonic(), ok=ok, msg=msg)
+        return ok, msg
+
 # ---------------------------------------------------------------------------
 # Run manager — background Julia process handling
 # ---------------------------------------------------------------------------
@@ -197,7 +262,7 @@ class RunManager:
     def reset(self):
         self.task = None
         self.status = "idle"
-        self.output = []
+        self.output = deque(maxlen=OUTPUT_MAX_LINES)
         self._proc = None
         self._structured = None
         self._result_meta = None
@@ -220,7 +285,8 @@ class RunManager:
         julia_ok, julia_msg = check_julia()
         if not julia_ok:
             with self._lock:
-                self.output = [f"[ERROR] {julia_msg}\n"]
+                self.output.clear()
+                self.output.append(f"[ERROR] {julia_msg}\n")
                 self.status = "failed"
             return False
 
@@ -235,6 +301,7 @@ class RunManager:
                     proc = subprocess.Popen(
                         cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                         text=True, bufsize=1, cwd=str(ROOT), env=env,
+                        start_new_session=(os.name != "nt"),
                     )
                     self._proc = proc
                     self._timer = threading.Timer(JULIA_RUN_TIMEOUT, self._timeout_kill)
@@ -274,8 +341,14 @@ class RunManager:
                             self._structured = json.loads("".join(structured_lines))
                         except json.JSONDecodeError:
                             self._structured = None
-                    if self.status == "completed":
-                        self._result_meta = self._collect_result_metadata(task)
+                    collect_meta = self.status == "completed"
+                # Filesystem scan must run outside the lock: _collect_result_metadata
+                # walks the whole output tree (rglob) and would otherwise block the
+                # frequent /api/run polling calls served by get_state().
+                if collect_meta:
+                    meta = self._collect_result_metadata(task)
+                    with self._lock:
+                        self._result_meta = meta
             except Exception as e:
                 with self._lock:
                     self.output.append(f"\n[ERROR] {e}\n")
@@ -290,10 +363,24 @@ class RunManager:
         threading.Thread(target=_run, daemon=True).start()
         return True
 
+    def _signal_proc(self, sig_posix, force_kill=False):
+        if not self._proc or self._proc.poll() is not None:
+            return
+        if os.name != "nt":
+            try:
+                os.killpg(os.getpgid(self._proc.pid), sig_posix)
+                return
+            except OSError:
+                pass
+        if force_kill:
+            self._proc.kill()
+        else:
+            self._proc.terminate()
+
     def _timeout_kill(self):
         with self._lock:
             if self._proc and self._proc.poll() is None:
-                self._proc.kill()
+                self._signal_proc(signal.SIGKILL, force_kill=True)
                 self.output.append(f"\n[ERROR] Task timed out after {JULIA_RUN_TIMEOUT}s\n")
                 self.status = "failed"
 
@@ -301,7 +388,7 @@ class RunManager:
         with self._lock:
             if self._proc and self._proc.poll() is None:
                 self._cancel_requested = True
-                self._proc.terminate()
+                self._signal_proc(signal.SIGTERM, force_kill=False)
                 self.output.append("\n[INFO] Cancellation requested.\n")
                 self.status = "cancelled"
                 return True
@@ -317,7 +404,7 @@ class RunManager:
                 "task": self.task,
                 "status": self.status,
                 "output_len": len(self.output),
-                "output": self.output[-600:],
+                "output": list(self.output)[-600:],
                 "structured": self._structured,
                 "result_path": (self._result_meta or {}).get("result_path"),
                 "summaries": (self._result_meta or {}).get("summaries", []),
@@ -408,6 +495,7 @@ class RunManager:
         if task == "pcm_suite":
             if "pcm_profile" in params and params["pcm_profile"] != "all":
                 env["PCM_SUITE_PROFILES"] = params["pcm_profile"]
+                env["PCM_BENCHMARK_PROFILES"] = params["pcm_profile"]
             return [julia_bin, "--project=.", "tools/pcm/benchmark/run_suite.jl"], env
 
         if task == "tests":
@@ -424,10 +512,13 @@ RUN_MGR = RunManager()
 # ---------------------------------------------------------------------------
 
 def parse_toml_with_lines(path):
-    text = path.read_text()
+    text = path.read_text(encoding='utf-8')
     lines = text.split('\n')
     parsed = tomllib.loads(text)
 
+    # Index lines by (section, key) so duplicate key names across sections keep
+    # their own location, with a bare-key fallback for the (currently unique)
+    # GUI contract that posts {key: value} without a section qualifier.
     key_lines = {}
     current_section = None
     for i, line in enumerate(lines):
@@ -436,12 +527,18 @@ def parse_toml_with_lines(path):
             continue
         m = re.match(r'^\[([^\]]+)\]', stripped)
         if m:
-            current_section = m.group(1)
+            current_section = m.group(1).strip()
             continue
         m = re.match(r'^(\w+)\s*=\s*(.+)$', stripped)
         if m:
             key = m.group(1)
-            key_lines[key] = {'line': i, 'section': current_section, 'raw_value': m.group(2).strip()}
+            entry = {'line': i, 'section': current_section, 'raw_value': m.group(2).strip()}
+            key_lines[(current_section, key)] = entry
+            key_lines.setdefault(key, entry)
+
+    def _meta(sec, key, default_value):
+        entry = key_lines.get((sec, key), key_lines.get(key, {}))
+        return entry.get('line', -1), entry.get('raw_value', str(default_value))
 
     sections = []
     for sec_name in parsed:
@@ -452,10 +549,11 @@ def parse_toml_with_lines(path):
                 if isinstance(v, dict):
                     continue
                 t = 'bool' if isinstance(v, bool) else 'number' if isinstance(v, (int, float)) else 'string'
+                line_no, raw_value = _meta(sec_name, k, v)
                 fields.append({'key': k, 'value': v, 'type': t,
                                'section': sec_name,
-                               'line': key_lines.get(k, {}).get('line', -1),
-                               'raw_value': key_lines.get(k, {}).get('raw_value', str(v))})
+                               'line': line_no,
+                               'raw_value': raw_value})
         sections.append({'name': sec_name, 'fields': fields})
 
     for sec_name in parsed:
@@ -463,17 +561,19 @@ def parse_toml_with_lines(path):
         if isinstance(sec_data, dict):
             for k, v in sec_data.items():
                 if isinstance(v, dict):
-                    sections.append({'name': f'{sec_name}.{k}', 'fields': [
-                        {'key': fk, 'value': fv,
-                         'type': 'bool' if isinstance(fv, bool) else 'number' if isinstance(fv, (int, float)) else 'string',
-                         'section': f'{sec_name}.{k}',
-                         'line': key_lines.get(fk, {}).get('line', -1),
-                         'raw_value': key_lines.get(fk, {}).get('raw_value', str(fv))}
-                        for fk, fv in v.items()
-                    ]})
+                    sub_sec = f'{sec_name}.{k}'
+                    sub_fields = []
+                    for fk, fv in v.items():
+                        t = 'bool' if isinstance(fv, bool) else 'number' if isinstance(fv, (int, float)) else 'string'
+                        line_no, raw_value = _meta(sub_sec, fk, fv)
+                        sub_fields.append({'key': fk, 'value': fv, 'type': t,
+                                           'section': sub_sec,
+                                           'line': line_no,
+                                           'raw_value': raw_value})
+                    sections.append({'name': sub_sec, 'fields': sub_fields})
 
     return {'sections': sections, '_lines': lines, '_key_lines': key_lines,
-            '_raw': {k: v['raw_value'] for k, v in key_lines.items()}}
+            '_raw': {str(k): v['raw_value'] for k, v in key_lines.items() if isinstance(k, str)}}
 
 
 def _known_config_types(parsed):
@@ -482,6 +582,35 @@ def _known_config_types(parsed):
         for field in sec["fields"]:
             types[field["key"]] = field["type"]
     return types
+
+
+def _split_trailing_comment(rest):
+    """Split the text after `=` into (value_part, comment_part).
+
+    The comment starts at the first `#` that is not inside a quoted string, so
+    inline comments survive config round-trips while string values containing
+    `#` are left intact.
+    """
+    in_str = False
+    quote = ''
+    i = 0
+    n = len(rest)
+    while i < n:
+        ch = rest[i]
+        if in_str:
+            if ch == '\\' and quote == '"':
+                i += 2
+                continue
+            if ch == quote:
+                in_str = False
+        else:
+            if ch in ('"', "'"):
+                in_str = True
+                quote = ch
+            elif ch == '#':
+                return rest[:i], rest[i:]
+        i += 1
+    return rest, ''
 
 
 def write_toml_values(path, updates):
@@ -516,23 +645,25 @@ def write_toml_values(path, updates):
                 continue
             line_no = key_lines[key]['line']
             old_line = lines[line_no]
-            lhs, sep, _ = old_line.partition('=')
-            if not sep:
+            eq = old_line.find('=')
+            if eq < 0:
                 raise ValueError(f"Malformed TOML assignment for {key}")
+            _, comment = _split_trailing_comment(old_line[eq + 1:])
             new_raw = _format_toml_value(key, new_value)
-            lines[line_no] = f"{lhs.rstrip()} = {new_raw}"
+            suffix = f' {comment}' if comment else ''
+            lines[line_no] = f"{old_line[:eq].rstrip()} = {new_raw}{suffix}"
 
         new_text = '\n'.join(lines)
         tomllib.loads(new_text)
         tmp_path = path.with_suffix(path.suffix + '.tmp')
-        tmp_path.write_text(new_text)
+        tmp_path.write_text(new_text, encoding='utf-8')
         os.replace(tmp_path, path)
 
 
 def validate_config_updates(updates):
     if not isinstance(updates, dict):
         raise ValueError("Configuration updates must be a JSON object")
-    parsed = parse_toml_with_lines(CONFIG_PATH)
+    parsed = parse_toml_with_lines(_config_path())
     key_types = _known_config_types(parsed)
     for key, value in updates.items():
         if not isinstance(key, str) or key not in key_types:
@@ -611,6 +742,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('X-Frame-Options', 'DENY')
         self.send_header('Referrer-Policy', 'no-referrer')
+        if not urlparse(self.path).path.startswith('/api/'):
+            self.send_header('Cache-Control', 'no-cache')
         self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.plot.ly; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
         super().end_headers()
 
@@ -691,9 +824,10 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         if path == '/api/config':
-            result = parse_toml_with_lines(CONFIG_PATH)
+            result = parse_toml_with_lines(_config_path())
             del result['_lines']
             del result['_key_lines']
+            result.pop('_raw', None)
             self._send_json(result)
             return
 
@@ -714,7 +848,34 @@ class Handler(SimpleHTTPRequestHandler):
             if not resolved.is_relative_to(gui_root):
                 self.send_error(403, 'Forbidden')
                 return
+            if resolved.name == 'index.html' and not _ensure_index_html():
+                self.send_error(500, 'Failed to build dashboard HTML')
+                return
+            if _is_dataless(resolved):
+                self.send_error(503, 'Asset is cloud-evicted (SF_DATALESS)')
+                return
             super().do_GET()
+            return
+        self.send_error(404, 'Not found')
+
+    def do_HEAD(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if path in ('/', '/gui', '/gui/', '/GUI', '/GUI/'):
+            self.path = '/gui/index.html'
+        if self.path.startswith('/gui/'):
+            gui_root = (ROOT / 'gui').resolve()
+            resolved = Path(self.translate_path(self.path)).resolve()
+            if not resolved.is_relative_to(gui_root):
+                self.send_error(403, 'Forbidden')
+                return
+            if resolved.name == 'index.html' and not _ensure_index_html():
+                self.send_error(500, 'Failed to build dashboard HTML')
+                return
+            if _is_dataless(resolved):
+                self.send_error(503, 'Asset is cloud-evicted (SF_DATALESS)')
+                return
+            super().do_HEAD()
             return
         self.send_error(404, 'Not found')
 
@@ -740,7 +901,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == '/api/config':
             try:
                 validate_config_updates(body)
-                write_toml_values(CONFIG_PATH, body)
+                write_toml_values(_config_path(), body)
                 self._send_json({'ok': True})
             except ValueError as e:
                 self._send_json({'ok': False, 'error': str(e)}, status=400)

@@ -11,16 +11,19 @@ using Pkg
 const _ROOT = dirname(@__DIR__)
 Pkg.activate(_ROOT)
 
-ENV["PRINT_BOUNDARY_CONDITION"] = "true"
-ENV["BOUNDARY_SHOW_PLOTS"] = "false"
+const _CLI_OR_ENV_LIMIT = length(ARGS) >= 1 ? strip(ARGS[1]) : strip(get(ENV, "CCG_SCENARIO_LIMIT", ""))
 
 include(joinpath(_ROOT, "src", "core", "runtime_config.jl"))
 load_runtime_config!(override = true)
 
+# Force boundary reporting on and interactive plotting off after loading TOML
+# so user settings in runtime_config.toml cannot suppress output or hang headless runs.
+ENV["PRINT_BOUNDARY_CONDITION"] = "true"
+ENV["BOUNDARY_SHOW_PLOTS"] = "false"
+
 include(joinpath(_ROOT, "src", "core", "environment_config.jl"))
 include(joinpath(_ROOT, "src", "renewables", "entry.jl"))
 include(joinpath(_ROOT, "src", "input_data", "readers.jl"))
-include(joinpath(_ROOT, "src", "input_data", "formatted_data.jl"))
 include(joinpath(_ROOT, "src", "unit_commitment", "utilities", "linearization.jl"))
 
 println("Reading input data...")
@@ -31,18 +34,41 @@ config_param, units, lines, loads, psses, NB, NG, NL, ND, NT, NC, ND2, data_cent
     forminputdata(DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsFreqParam, storage_data, data_center_data)
 
 println("Generating wind scenarios...\n")
-scenario_limit = parse(Int64, length(ARGS) >= 1 ? ARGS[1] : get(ENV, "CCG_SCENARIO_LIMIT", "5"))
+scenario_limit = parse(Int64, !isempty(_CLI_OR_ENV_LIMIT) ? _CLI_OR_ENV_LIMIT : get(ENV, "CCG_SCENARIO_LIMIT", "5"))
 winds, NW = genscenario(WindsFreqParam, 1; scenario_limit = scenario_limit)
 
 NS = Int64(winds.scenarios_nums)
 
 maybe_print_boundarycondition(NB, NL, NG, NT, ND, units, loads, lines, winds, psses, config_param; data_centers = data_centers)
 
-refcost, eachslope = linearizationfuelcurve(units, NG)
+refcost, eachslope = linearizationfuelcurve(units, NG; num_segments = config_param.num_segments)
 
 function json_escape(text::AbstractString)
-    escaped = replace(text, "\\" => "\\\\", "\"" => "\\\"", "\n" => "\\n", "\r" => "\\r", "\t" => "\\t")
-    return "\"$escaped\""
+    io = IOBuffer()
+    write(io, '"')
+    for ch in text
+        if ch == '\\'
+            write(io, "\\\\")
+        elseif ch == '"'
+            write(io, "\\\"")
+        elseif ch == '\n'
+            write(io, "\\n")
+        elseif ch == '\r'
+            write(io, "\\r")
+        elseif ch == '\t'
+            write(io, "\\t")
+        elseif ch == '\b'
+            write(io, "\\b")
+        elseif ch == '\f'
+            write(io, "\\f")
+        elseif UInt32(ch) < 0x20
+            write(io, "\\u", lpad(string(UInt32(ch); base = 16), 4, '0'))
+        else
+            write(io, ch)
+        end
+    end
+    write(io, '"')
+    return String(take!(io))
 end
 
 function json_value(value)
@@ -79,6 +105,7 @@ checks_list = [
     Dict("label" => "All line p_max >= 0", "ok" => all(lines.p_max .>= 0)),
     Dict("label" => "Load curve finite and non-negative", "ok" => all(isfinite, loads.load_curve) && all(loads.load_curve .>= 0)),
     Dict("label" => "Wind scenarios finite and non-negative", "ok" => all(isfinite, winds.scenarios_curve) && all(winds.scenarios_curve .>= 0)),
+    Dict("label" => "Fuel cost linearization finite", "ok" => all(isfinite, refcost) && all(isfinite, eachslope)),
 ]
 
 config_fields = [Dict("key" => String(f), "value" => string(getfield(config_param, f))) for f in fieldnames(config)]
@@ -116,6 +143,20 @@ load_total_by_bus = [round(sum(loads.load_curve[i, :]); digits = 2) for i in 1:N
 load_total_by_time = [round(sum(loads.load_curve[:, j]); digits = 2) for j in 1:NT]
 wind_scenario_mean = [round(sum(winds.scenarios_curve[:, j]) / NS; digits = 4) for j in 1:NT]
 
+storage_list = [
+    Dict(
+        "index" => psses.index[i],
+        "bus" => psses.locatebus[i],
+        "q_max" => psses.Q_max[i],
+        "q_min" => psses.Q_min[i],
+        "p_charge_max" => getfield(psses, :p⁺)[i],
+        "p_discharge_max" => getfield(psses, :p⁻)[i],
+        "init_soc" => getfield(psses, :P₀)[i],
+        "eta_charge" => getfield(psses, :η⁺)[i],
+        "eta_discharge" => getfield(psses, :η⁻)[i],
+    ) for i in 1:length(psses.index)
+]
+
 data_centers_list = [
     Dict(
         "index" => data_centers.index[i],
@@ -140,9 +181,10 @@ data = Dict(
     "validation" => checks_list,
     "units" => units_data,
     "lines" => lines_data,
+    "storage" => storage_list,
     "data_centers" => data_centers_list,
     "load_totals" => Dict(
-        "by_bus" => [Dict("bus" => i, "total_mw" => load_total_by_bus[i]) for i in 1:ND],
+        "by_bus" => [Dict("id" => loads.index[i], "bus" => loads.locatebus[i], "total_mw" => load_total_by_bus[i]) for i in 1:ND],
         "by_hour" => [Dict("hour" => j, "total_mw" => load_total_by_time[j]) for j in 1:NT],
     ),
     "wind" =>

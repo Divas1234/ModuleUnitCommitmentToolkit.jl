@@ -80,14 +80,18 @@ logs/
 *.cache
 
 # Generated reports and plot caches
+# NOTE: do not use a blanket `*.html` here. It silently ignored the required
+# dashboard template `gui/assets/body.html`, breaking fresh checkouts and CI
+# where build_html.py cannot find it. Keep ignores explicit instead.
 Rplots.pdf
 plotly/
 .plotly/
-*.html
 *.html.tmp
 *_cache.html
 *.svg.tmp
-gui/index.html
+/gui/index.html
+# Explicitly keep the source dashboard template tracked.
+!gui/assets/body.html
 
 # Excel and office temporary files
 ~$*.xlsx

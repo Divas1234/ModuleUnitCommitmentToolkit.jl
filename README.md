@@ -12,7 +12,7 @@
 
 ## Status
 
-- **Version**: `1.14.0`
+- **Version**: `1.14.1`
 - **Julia**: `1.10+`
 - **License**: MIT
 - **Solvers**: JuMP with Gurobi (default), HiGHS, or GLPK via thread-safe `SolverOptions` / `with_uc_optimizer`.

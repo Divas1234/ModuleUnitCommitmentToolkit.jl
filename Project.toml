@@ -1,6 +1,6 @@
 name = "ModuleUnitCommitmentToolkit"
 uuid = "ac5da903-c047-492f-9e2d-d451e318368d"
-version = "1.14.0"
+version = "1.14.1"
 authors = ["YipingYUAN"]
 description = "Unified stochastic and security-constrained unit commitment toolkit for Julia."
 

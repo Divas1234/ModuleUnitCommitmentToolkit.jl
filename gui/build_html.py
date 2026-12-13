@@ -5,17 +5,48 @@ import html as html_mod
 import json
 import os
 import re
+import stat
 import base64
 import tomllib
 from pathlib import Path
 
-OUTPUT = Path(__file__).resolve().parent.parent / 'output'
-CONFIG = Path(__file__).resolve().parent.parent / 'config' / 'runtime_config.toml'
+ROOT = Path(__file__).resolve().parent.parent
+OUTPUT = ROOT / 'output'
+CONFIG = ROOT / 'config' / 'runtime_config.toml'
 GUI = Path(__file__).resolve().parent
+SF_DATALESS = getattr(stat, 'SF_DATALESS', 0x40000000)
+_SKIPPED_DATALESS = []
 
 
-def parse_config():
-    text = CONFIG.read_text()
+def _output_dir():
+    override = os.environ.get('MODULE_UC_OUTPUT_DIR', '').strip()
+    return Path(override) if override else OUTPUT
+
+
+def _config_path():
+    override = os.environ.get('MODULE_UC_CONFIG_FILE', '').strip()
+    return Path(override) if override else CONFIG
+
+
+def _is_dataless(path):
+    """Return True when a macOS iCloud/FileProvider placeholder is evicted on disk.
+
+    Opening a dataless file in non-interactive or offline contexts blocks inside
+    the kernel materialization upcall indefinitely, hanging HTML builds.
+    """
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if getattr(st, 'st_flags', 0) & SF_DATALESS:
+        _SKIPPED_DATALESS.append(str(path))
+        return True
+    return False
+
+
+def parse_config(config_path=None):
+    cfg_path = Path(config_path) if config_path is not None else _config_path()
+    text = cfg_path.read_text(encoding='utf-8')
     lines = text.split('\n')
     parsed = tomllib.loads(text)
     key_lines = {}
@@ -26,12 +57,14 @@ def parse_config():
             continue
         m = re.match(r'^\[([^\]]+)\]', stripped)
         if m:
-            current_section = m.group(1)
+            current_section = m.group(1).strip()
             continue
         m = re.match(r'^(\w+)\s*=\s*(.+)$', stripped)
         if m:
             key = m.group(1)
-            key_lines[key] = {'line': i, 'section': current_section, 'raw_value': m.group(2).strip()}
+            entry = {'line': i, 'section': current_section, 'raw_value': m.group(2).strip()}
+            key_lines[(current_section, key)] = entry
+            key_lines.setdefault(key, entry)
     sections = []
     for sec_name in parsed:
         sec_data = parsed[sec_name]
@@ -42,10 +75,11 @@ def parse_config():
             if isinstance(v, dict):
                 continue
             t = 'bool' if isinstance(v, bool) else 'number' if isinstance(v, (int, float)) else 'string'
+            meta = key_lines.get((sec_name, k), key_lines.get(k, {}))
             fields.append({'key': k, 'value': v, 'type': t,
                            'section': sec_name,
-                           'line': key_lines.get(k, {}).get('line', -1),
-                           'raw_value': key_lines.get(k, {}).get('raw_value', str(v))})
+                           'line': meta.get('line', -1),
+                           'raw_value': meta.get('raw_value', str(v))})
         sections.append({'name': sec_name, 'fields': fields})
     for sec_name in parsed:
         sec_data = parsed[sec_name]
@@ -53,31 +87,36 @@ def parse_config():
             continue
         for k, v in sec_data.items():
             if isinstance(v, dict):
-                sections.append({'name': f'{sec_name}.{k}', 'fields': [
+                sub_sec = f'{sec_name}.{k}'
+                sections.append({'name': sub_sec, 'fields': [
                     {'key': fk, 'value': fv,
                      'type': 'bool' if isinstance(fv, bool) else 'number' if isinstance(fv, (int, float)) else 'string',
-                     'section': f'{sec_name}.{k}',
-                     'line': key_lines.get(fk, {}).get('line', -1),
-                     'raw_value': key_lines.get(fk, {}).get('raw_value', str(fv))}
+                     'section': sub_sec,
+                     'line': key_lines.get((sub_sec, fk), key_lines.get(fk, {})).get('line', -1),
+                     'raw_value': key_lines.get((sub_sec, fk), key_lines.get(fk, {})).get('raw_value', str(fv))}
                     for fk, fv in v.items()
                 ]})
     return {'sections': sections}
 
 
 def read_csv(path):
-    with open(path) as f:
+    if _is_dataless(path):
+        return []
+    with open(path, encoding='utf-8', errors='replace', newline='') as f:
         reader = csv.reader(f)
         rows = list(reader)
     return rows
 
 
 def read_txt(path):
-    with open(path) as f:
+    if _is_dataless(path):
+        return ''
+    with open(path, encoding='utf-8', errors='replace') as f:
         return f.read()
 
 
 def read_txt_opt(path):
-    if path.exists():
+    if path.exists() and not _is_dataless(path):
         return read_txt(path)
     return ''
 
@@ -111,30 +150,37 @@ def md_to_html(md_text):
 
         if is_table_line and next_is_sep:
             table_rows = []
-            cells = [c.strip() for c in stripped.split('|') if c.strip()]
+            cells = [c.strip() for c in stripped.split('|')[1:-1]]
             table_rows.append(('header', cells))
             i += 2
             while i < len(lines):
                 l2 = lines[i].strip()
                 if l2.startswith('|') and l2.endswith('|'):
-                    cells2 = [c.strip() for c in l2.split('|') if c.strip()]
+                    cells2 = [c.strip() for c in l2.split('|')[1:-1]]
                     table_rows.append(('data', cells2))
                     i += 1
                 else:
                     break
             out.append('<div style="overflow-x:auto;margin:10px 0;"><table>')
+            has_body = False
             for ri, (rtype, cells) in enumerate(table_rows):
                 tag = 'th' if rtype == 'header' else 'td'
                 if rtype == 'header':
                     out.append('<thead><tr>')
                 elif ri == 1:
                     out.append('<tbody><tr>')
+                    has_body = True
                 else:
                     out.append('<tr>')
                 for c in cells:
                     out.append(f'<{tag}>{_md_inline(c)}</{tag}>')
-                out.append('</tr>')
-            out.append('</tbody></table></div>')
+                if rtype == 'header':
+                    out.append('</tr></thead>')
+                else:
+                    out.append('</tr>')
+            if has_body:
+                out.append('</tbody>')
+            out.append('</table></div>')
             continue
 
         m = re.match(r'^(#{1,4})\s+(.+)', line)
@@ -158,7 +204,18 @@ def md_to_html(md_text):
         out.append(f'<p style="margin:3px 0;">{_md_inline(stripped)}</p>')
         i += 1
 
+    if in_code_block:
+        out.append('</code></pre>')
+
     return '\n'.join(out)
+
+
+def _safe_href(raw_url):
+    u = raw_url.strip()
+    lower = u.lower()
+    if lower.startswith(('http://', 'https://', '#', '/', './', '../')) or re.match(r'^[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_./-]+)*$', u):
+        return u
+    return '#'
 
 
 def _md_inline(text):
@@ -166,7 +223,11 @@ def _md_inline(text):
     text = re.sub(r'`([^`]+)`', r'<code style="background:var(--pre-bg);color:var(--pre-fg);padding:1px 4px;border-radius:3px;font-size:10px;">\1</code>', text)
     text = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', text)
     text = re.sub(r'\*([^*]+)\*', r'<em>\1</em>', text)
-    text = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', r'<a href="\2" style="color:var(--accent);">\1</a>', text)
+    text = re.sub(
+        r'\[([^\]]+)\]\(([^)]+)\)',
+        lambda m: f'<a href="{_safe_href(m.group(2))}" style="color:var(--accent);">{m.group(1)}</a>',
+        text,
+    )
     return text
 
 
@@ -181,6 +242,27 @@ def _safe_float(val):
         return v if v == v else None
     except ValueError:
         return None
+
+
+_PCM_METHOD_ALIASES = {
+    'clustered': 'clustered_pcm',
+    'cluster': 'clustered_pcm',
+    'pcm_clustered': 'clustered_pcm',
+    'clustered_overlap': 'clustered_adaptive_overlap',
+    'clustered_adaptive': 'clustered_adaptive_overlap',
+    'adaptive_clustered': 'clustered_adaptive_overlap',
+    'pcm_clustered_adaptive': 'clustered_adaptive_overlap',
+    'adaptive': 'adaptive_overlap',
+    'overlap': 'adaptive_overlap',
+    'pcm_adaptive_overlap': 'adaptive_overlap',
+    'single': 'standard',
+    'single_unit': 'standard',
+    'pcm_standard': 'standard',
+    'integrated': 'benchmark',
+    'integrated_uc': 'benchmark',
+    'uc_reference': 'benchmark',
+    'pcm_integrated': 'benchmark',
+}
 
 
 def _normalize_pcm_csv(csv_path):
@@ -201,20 +283,24 @@ def _normalize_pcm_csv(csv_path):
     for r in rows[1:]:
         if not any(c.strip() for c in r):
             continue
-        method = pick(r, 'method', 'algorithm')
+        raw_method = pick(r, 'method', 'algorithm').lower()
+        method = _PCM_METHOD_ALIASES.get(raw_method, raw_method)
         profile = pick(r, 'profile', 'load_profile') or 'baseline'
         if not method:
             continue
-        solve_t = _safe_float(pick(r, 'median_simulation_time_sec', 'simulation_time_sec', 'solve_time_sec', 'wall_time_sec'))
-        wall_t = _safe_float(pick(r, 'median_wall_time_sec', 'wall_time_sec')) or solve_t
+        solve_t = _safe_float(pick(r, 'median_simulation_time_sec', 'simulation_time_sec', 'solve_time_sec', 'runtime_s', 'wall_time_sec'))
+        wall_t = _safe_float(pick(r, 'median_wall_time_sec', 'wall_time_sec', 'runtime_s')) or solve_t
         cost = _safe_float(pick(r, 'median_total_cost', 'total_cost'))
         sr = _safe_float(pick(r, 'success_rate_pct'))
-        status = pick(r, 'status').upper()
-        if not status:
-            if sr is not None:
-                status = 'OK' if sr > 0 else 'FAILED'
-            else:
-                status = 'OK' if (solve_t is not None and cost is not None and cost > 0) else 'FAILED'
+        raw_status = pick(r, 'status').upper()
+        if raw_status in ('OK', 'OPTIMAL', 'CONVERGED', 'FEASIBLE', 'LOCALLY_SOLVED'):
+            status = 'OK'
+        elif raw_status:
+            status = raw_status
+        elif sr is not None:
+            status = 'OK' if sr > 0 else 'FAILED'
+        else:
+            status = 'OK' if (solve_t is not None and cost is not None and cost > 0) else 'FAILED'
         if sr is None:
             sr = 100.0 if status == 'OK' else 0.0
         out.append({
@@ -223,9 +309,9 @@ def _normalize_pcm_csv(csv_path):
             'status': status,
             'solve_time_s': solve_t,
             'wall_time_s': wall_t,
-            'speedup': _safe_float(pick(r, 'speedup_vs_standard')),
+            'speedup': _safe_float(pick(r, 'speedup_vs_standard', 'speedup_vs_bench')),
             'total_cost': cost,
-            'cost_delta_pct': _safe_float(pick(r, 'cost_delta_pct')),
+            'cost_delta_pct': _safe_float(pick(r, 'cost_delta_pct', 'cost_error_pct')),
             'success_rate': sr,
             'physical_units': _safe_float(pick(r, 'physical_units')),
             'equiv_units': _safe_float(pick(r, 'equivalent_units')),
@@ -236,17 +322,22 @@ def _normalize_pcm_csv(csv_path):
     return out
 
 
-def load_pcm_benchmarks():
+def load_pcm_benchmarks(out_dir=None):
     """Collect live PCM outputs under output/ plus verified multi-scale reference benchmarks."""
     datasets = {}
+    out_root = Path(out_dir) if out_dir is not None else _output_dir()
+    pcm_csv_names = ('comparison.csv', 'pcm_2x2_vs_benchmark_summary.csv', 'summary.csv', 'metrics.csv')
 
-    if OUTPUT.exists():
-        for run_dir in sorted(OUTPUT.iterdir()):
+    if out_root.exists():
+        for run_dir in sorted(out_root.iterdir()):
             if not run_dir.is_dir() or not run_dir.name.lower().startswith('pcm'):
                 continue
-            for fname in ('comparison.csv', 'summary.csv', 'metrics.csv'):
-                p = run_dir / fname
-                if p.exists():
+            candidates = [run_dir / fname for fname in pcm_csv_names]
+            for sub in sorted(run_dir.iterdir()):
+                if sub.is_dir():
+                    candidates.extend(sub / fname for fname in pcm_csv_names)
+            for p in candidates:
+                if p.exists() and not _is_dataless(p):
                     parsed = _normalize_pcm_csv(p)
                     if parsed:
                         datasets[run_dir.name] = {
@@ -343,22 +434,35 @@ def load_pcm_benchmarks():
     return datasets
 
 
+def _parse_detail_floats(csv_path):
+    vals = []
+    for row in read_csv(csv_path):
+        if not row or not row[0].strip():
+            continue
+        v = _safe_float(row[0])
+        if v is not None:
+            vals.append(v)
+    return vals
+
+
 def main():
+    _SKIPPED_DATALESS.clear()
+    out_dir = _output_dir()
     data = {}
 
-    data['schedule_txt'] = read_txt_opt(OUTPUT / 'schedule_commitment_result.txt')
-    data['bess_txt'] = read_txt_opt(OUTPUT / 'bess_scheduling_result.txt')
+    data['schedule_txt'] = read_txt_opt(out_dir / 'schedule_commitment_result.txt')
+    data['bess_txt'] = read_txt_opt(out_dir / 'bess_scheduling_result.txt')
 
     details = {}
-    detail_dir = OUTPUT / 'details_schedule_results'
+    detail_dir = out_dir / 'details_schedule_results'
     if detail_dir.exists():
         for name in ['res_thermalunits', 'res_windunits', 'res_bess_charging', 'res_bess_discharging', 'res_forcedloadcurtailment']:
             p = detail_dir / f'{name}.csv'
-            if p.exists():
-                details[name] = [float(x[0]) for x in read_csv(p)]
+            if p.exists() and not _is_dataless(p):
+                details[name] = _parse_detail_floats(p)
     data['details'] = details
 
-    comp_dir = OUTPUT / 'comparison'
+    comp_dir = out_dir / 'comparison'
     summaries = {}
     iterations = {}
     qualities = {}
@@ -372,23 +476,31 @@ def main():
             i = run_dir / 'iteration_history.csv'
             q = run_dir / 'power_balance_quality.csv'
             r = run_dir / 'benchmark_report.md'
-            if s.exists():
-                summaries[name] = read_csv(s)
-            if i.exists():
-                iterations[name] = read_csv(i)
-            if q.exists():
-                qualities[name] = read_csv(q)
-            if r.exists():
-                reports[name] = md_to_html(read_txt(r))
+            if s.exists() and not _is_dataless(s):
+                rows = read_csv(s)
+                if rows:
+                    summaries[name] = rows
+            if i.exists() and not _is_dataless(i):
+                rows = read_csv(i)
+                if rows:
+                    iterations[name] = rows
+            if q.exists() and not _is_dataless(q):
+                rows = read_csv(q)
+                if rows:
+                    qualities[name] = rows
+            if r.exists() and not _is_dataless(r):
+                txt = read_txt(r)
+                if txt:
+                    reports[name] = md_to_html(txt)
     data['summaries'] = summaries
     data['iterations'] = iterations
     data['qualities'] = qualities
     data['reports'] = reports
-    data['pcm_benchmarks'] = load_pcm_benchmarks()
+    data['pcm_benchmarks'] = load_pcm_benchmarks(out_dir)
 
     pb_data = {}
     for algo in ['benchmark_uc', 'benders', 'ccg']:
-        algo_dir = OUTPUT / algo
+        algo_dir = out_dir / algo
         if not algo_dir.exists():
             continue
         pb_data[algo] = {}
@@ -399,16 +511,20 @@ def main():
             if not pb_sub.exists():
                 continue
             run_name = run_dir.name
-            pb_data[algo][run_name] = {}
+            run_pb = {}
             for csv_file in sorted(pb_sub.glob('*.csv')):
-                key = csv_file.stem
+                if _is_dataless(csv_file):
+                    continue
                 rows = read_csv(csv_file)
-                pb_data[algo][run_name][key] = rows
+                if rows:
+                    run_pb[csv_file.stem] = rows
+            if run_pb:
+                pb_data[algo][run_name] = run_pb
     data['power_balance'] = pb_data
 
     scheduling = {}
     for algo in ['benchmark_uc', 'benders', 'ccg']:
-        algo_dir = OUTPUT / algo
+        algo_dir = out_dir / algo
         if not algo_dir.exists():
             continue
         for run_dir in sorted(algo_dir.iterdir()):
@@ -418,17 +534,25 @@ def main():
             if not sched_sub.exists():
                 continue
             run_name = run_dir.name
-            if run_name not in scheduling:
-                scheduling[run_name] = {}
-            scheduling[run_name][algo] = {}
+            algo_sched = {}
             for csv_file in sorted(sched_sub.glob('*.csv')):
-                key = csv_file.stem.replace(f'{algo}_', '')
-                key = re.sub(r'^\d+_scenarios_', '', key)
-                scheduling[run_name][algo][key] = read_csv(csv_file)
+                if _is_dataless(csv_file):
+                    continue
+                rows = read_csv(csv_file)
+                if rows:
+                    key = csv_file.stem.replace(f'{algo}_', '')
+                    key = re.sub(r'^\d+_scenarios_', '', key)
+                    algo_sched[key] = rows
             for txt in sorted(sched_sub.glob('*.txt')):
-                key = txt.stem.replace(f'{algo}_', '')
-                key = re.sub(r'^\d+_scenarios_', '', key)
-                scheduling[run_name][algo][key] = read_txt(txt)
+                if _is_dataless(txt):
+                    continue
+                content = read_txt(txt)
+                if content:
+                    key = txt.stem.replace(f'{algo}_', '')
+                    key = re.sub(r'^\d+_scenarios_', '', key)
+                    algo_sched[key] = content
+            if algo_sched:
+                scheduling.setdefault(run_name, {})[algo] = algo_sched
     data['scheduling'] = scheduling
 
     data['config'] = parse_config()
@@ -439,12 +563,14 @@ def main():
             if not run_dir.is_dir():
                 continue
             name = run_dir.name
-            svgs[name] = {}
+            run_svgs = {}
             for svg_file in sorted(run_dir.glob('*.svg')):
-                svgs[name][svg_file.stem] = base64.b64encode(svg_file.read_bytes()).decode()
+                if _is_dataless(svg_file):
+                    continue
+                run_svgs[svg_file.stem] = base64.b64encode(svg_file.read_bytes()).decode('ascii')
+            if run_svgs:
+                svgs[name] = run_svgs
     data['svgs'] = svgs
-
-    all_runs = sorted(set(list(summaries.keys()) + list(qualities.keys()) + list(scheduling.keys())))
 
     run_css = r'''
 /* ===== Run Tab ===== */
@@ -539,6 +665,8 @@ def main():
       <div id="boundary-lines" class="boundary-panel"></div>
       <div id="boundary-load" class="boundary-panel"></div>
       <div id="boundary-wind" class="boundary-panel"></div>
+      <div id="boundary-storage" class="boundary-panel"></div>
+      <div id="boundary-datacenters" class="boundary-panel"></div>
       <div id="boundary-config" class="boundary-panel"></div>
     </div>
   </div>
@@ -818,8 +946,9 @@ function renderBoundaryData(d){
   var items = [
     ['Buses', sys.NB], ['Generators', sys.NG], ['Lines', sys.NL],
     ['Loads', sys.ND], ['Time Periods', sys.NT], ['Wind Units', sys.NW],
-    ['Scenarios', sys.NS], ['Storage Units', sys.NC],
+    ['Scenarios', sys.NS], ['Storage Units', sys.NC], ['Data Centers', sys.ND2],
     ['Total Pmax (MW)', fmt(totals.total_pmax, 1)],
+    ['Total Pmin (MW)', fmt(totals.total_pmin, 1)],
     ['Peak Load (MW)', fmt(totals.peak_load, 1)],
     ['Wind Capacity (MW)', fmt(totals.total_wind_cap, 1)]
   ];
@@ -830,11 +959,15 @@ function renderBoundaryData(d){
   var subtabs = [
     {id:'validation', label:'Validation'}, {id:'units', label:'Units'},
     {id:'lines', label:'Lines'}, {id:'load', label:'Load'},
-    {id:'wind', label:'Wind'}, {id:'config', label:'Config'}
+    {id:'wind', label:'Wind'}, {id:'storage', label:'Storage'},
+    {id:'datacenters', label:'Data Centers'}, {id:'config', label:'Config'}
   ];
   $('boundary-sub-tabs').innerHTML = subtabs.map(function(t){
     return '<button class="boundary-sub-tab' + (t.id === boundaryActivePanel ? ' active' : '') + '" data-bpanel="' + t.id + '">' + t.label + '</button>';
   }).join('');
+  document.querySelectorAll('.boundary-panel').forEach(function(x){
+    x.classList.toggle('active', x.id === 'boundary-' + boundaryActivePanel);
+  });
   $('boundary-sub-tabs').onclick = function(e){
     var b = e.target.closest('.boundary-sub-tab');
     if (!b) return;
@@ -850,6 +983,8 @@ function renderBoundaryData(d){
   renderObjectTable('boundary-lines', d.lines, 'No line data');
   renderObjectTable('boundary-load', d.load_totals, 'No load data');
   renderObjectTable('boundary-wind', d.wind, 'No wind data');
+  renderObjectTable('boundary-storage', d.storage, 'No storage data');
+  renderObjectTable('boundary-datacenters', d.data_centers, 'No data center data');
   renderObjectTable('boundary-config', d.config, 'No config data');
 }
 
@@ -864,6 +999,7 @@ function renderBoundaryValidation(checks){
 
 function renderObjectTable(id, data, emptyText){
   var el = $(id);
+  if (!el) return;
   if (!data || (Array.isArray(data) && !data.length)) { el.innerHTML = '<div class="empty-state">' + emptyText + '</div>'; return; }
   if (!Array.isArray(data)) {
     var sections = Object.entries(data).map(function(e){
@@ -887,24 +1023,64 @@ function tableHtml(data){
   return h + '</tbody></table></div>';
 }
 
+function parseJuliaTestSummary(out){
+  var lines = String(out || '').split('\n');
+  var best = null;
+  for (var i = 0; i < lines.length - 1; i++) {
+    var hdr = lines[i];
+    if (hdr.indexOf('Test Summary:') < 0 || hdr.indexOf('|') < 0) continue;
+    var cols = hdr.split('|')[1].trim().split(/\s+/).filter(Boolean);
+    var next = lines[i + 1];
+    if (!next || next.indexOf('|') < 0) continue;
+    var vals = next.split('|')[1].trim().split(/\s+/).filter(Boolean);
+    var map = {};
+    for (var c = 0; c < cols.length && c < vals.length; c++) {
+      var n = parseInt(vals[c], 10);
+      if (!Number.isNaN(n)) map[cols[c].toLowerCase()] = n;
+    }
+    if (Object.keys(map).length) best = map;
+  }
+  return best;
+}
+
 function renderTestResults(){
   var out = $('run-output').textContent;
-  var passed = (out.match(/Test.*Passed|passed/g) || []).length;
-  var failed = (out.match(/Test.*Failed|FAILED|failed|Error/g) || []).length;
+  var parsed = parseJuliaTestSummary(out);
+  var passed, failed;
+  if (parsed) {
+    passed = parsed.pass || 0;
+    failed = (parsed.fail || 0) + (parsed.error || 0);
+  } else {
+    passed = (out.match(/Test.*Passed|\bPass\b/g) || []).length;
+    failed = (out.match(/Test Failed|Error During Test/g) || []).length;
+  }
   $('test-summary').innerHTML = '<div class="metrics"><div class="metric"><div class="label">Passed</div><div class="value" style="color:#16a34a">' + passed + '</div></div><div class="metric"><div class="label">Failed/Errors</div><div class="value" style="color:' + (failed ? '#dc2626' : '#94a3b8') + '">' + failed + '</div></div></div>';
 }
 '''
 
     # ============ HTML + PLOTLY.JS ============
     assets_dir = GUI / "assets"
-    css_text = (assets_dir / "style.css").read_text(encoding="utf-8").replace("/* __RUN_CSS__ */", run_css)
-    body_text = (assets_dir / "body.html").read_text(encoding="utf-8").replace("<!-- __RUN_HTML__ -->", run_html)
-    js_text = (
-        (assets_dir / "app.js")
-        .read_text(encoding="utf-8")
-        .replace("__DATA_JSON__", json.dumps(data, ensure_ascii=False))
-        .replace("/* __RUN_JS__ */", run_js)
+    raw_css = (assets_dir / "style.css").read_text(encoding="utf-8")
+    raw_body = (assets_dir / "body.html").read_text(encoding="utf-8")
+    raw_js = (assets_dir / "app.js").read_text(encoding="utf-8")
+
+    for placeholder, src_text, asset_name in (
+        ("/* __RUN_CSS__ */", raw_css, "style.css"),
+        ("<!-- __RUN_HTML__ -->", raw_body, "body.html"),
+        ("__DATA_JSON__", raw_js, "app.js"),
+        ("/* __RUN_JS__ */", raw_js, "app.js"),
+    ):
+        if placeholder not in src_text:
+            raise RuntimeError(f"Missing template placeholder {placeholder!r} in gui/assets/{asset_name}")
+
+    safe_json = (
+        json.dumps(data, ensure_ascii=False)
+        .replace("</", "\\u003c/")
+        .replace("<!--", "\\u003c!--")
     )
+    css_text = raw_css.replace("/* __RUN_CSS__ */", run_css)
+    body_text = raw_body.replace("<!-- __RUN_HTML__ -->", run_html)
+    js_text = raw_js.replace("__DATA_JSON__", safe_json).replace("/* __RUN_JS__ */", run_js)
     html = (
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
@@ -915,8 +1091,11 @@ function renderTestResults(){
     )
 
     out_path = GUI / 'index.html'
-    with open(out_path, 'w') as f:
-        f.write(html)
+    tmp_path = GUI / '.index.html.tmp'
+    tmp_path.write_text(html, encoding='utf-8')
+    os.replace(tmp_path, out_path)
+    if _SKIPPED_DATALESS:
+        print(f'Skipped {len(set(_SKIPPED_DATALESS))} cloud-evicted (SF_DATALESS) file(s) under {out_dir}')
     print(f'Generated {out_path} ({len(html)} bytes)')
 
 
