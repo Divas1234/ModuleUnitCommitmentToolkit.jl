@@ -11,6 +11,10 @@ on:
         required: false
         default: ""
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -18,9 +22,12 @@ jobs:
   build-and-publish-dmg:
     name: Build & Publish macOS DMG
     runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5

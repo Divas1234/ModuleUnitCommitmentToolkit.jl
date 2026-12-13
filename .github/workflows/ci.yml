@@ -1,5 +1,18 @@
 name: CI
 
+# Continuous integration for a Julia package that also ships a Python-hosted GUI.
+#
+# Design notes:
+# - Blocking gates (actionlint, shellcheck, python-tests, julia-syntax) are fast
+#   and reliable on GitHub-hosted runners.
+# - The full Julia test suite needs a Gurobi license, which hosted runners do
+#   not have. `julia-tests` is therefore advisory and only runs the heavy body
+#   when Gurobi Web License Service (WLS) secrets are configured; otherwise it
+#   still verifies that dependencies resolve.
+# - `julia-format` is advisory so pre-existing formatting debt does not block
+#   unrelated PRs, while still surfacing a format diff.
+# - `ci-success` is a single aggregate gate you can mark as required.
+
 on:
   push:
     branches:
@@ -7,64 +20,112 @@ on:
   pull_request:
     branches:
       - main
+  schedule:
+    - cron: "0 5 * * 1" # weekly, Monday 05:00 UTC
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  workflow-and-shell-lint:
-    name: Workflow & Shell Lint
+  actionlint:
+    name: Workflow Lint (actionlint)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate shell scripts syntax
+      - name: Download actionlint
+        run: bash <(curl -sSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+
+      - name: Run actionlint
+        run: ./actionlint -color
+
+  shellcheck:
+    name: Shell Script Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Syntax-check shell scripts (bash -n)
         run: |
           bash -n gui/start.sh
           bash -n scripts/build_macos_dmg.sh
           bash -n scripts/run_ci_local.sh
           bash -n scripts/run_benders_benchmarks.sh
 
-  gui-and-python:
-    name: GUI Tests & HTML Build
+      - name: Static analysis with shellcheck (errors only)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck -S error gui/start.sh scripts/*.sh
+
+  python-tests:
+    name: Python GUI (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
+      - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install test tooling
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest ruff
+
+      - name: Lint (syntax/undefined-name/real-error subset)
+        run: ruff check --select E9,F63,F7,F82,F811,F821 gui test
 
       - name: Compile-check Python GUI files
-        run: python3 -m py_compile gui/server.py gui/build_html.py test/gui/test_gui_security.py
+        run: python -m py_compile gui/server.py gui/build_html.py conftest.py
 
-      - name: Run GUI security & server unit tests
-        run: python3 -m unittest discover -s test/gui -v
+      - name: Run GUI unit tests
+        run: python -m pytest test/gui -v
 
       - name: Verify GUI HTML build
         run: |
-          python3 gui/build_html.py
+          python gui/build_html.py
           test -s gui/index.html
 
-  julia-syntax-and-metadata:
-    name: Julia Syntax & Project Metadata
+      - name: Assert required dashboard template is tracked
+        run: |
+          git ls-files --error-unmatch gui/assets/body.html
+
+  julia-syntax:
+    name: Julia Syntax & Metadata (v${{ matrix.julia-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        julia-version: ["1.10", "1"]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Julia
+      - name: Set up Julia ${{ matrix.julia-version }}
         uses: julia-actions/setup-julia@v2
         with:
-          version: "1"
+          version: ${{ matrix.julia-version }}
+
+      - name: Cache Julia artifacts
+        uses: julia-actions/cache@v2
 
       - name: Validate Project.toml and parse all Julia source files
         run: |
@@ -82,8 +143,7 @@ jobs:
                   for f in files
                     endswith(f, ".jl") || continue
                     path = joinpath(dir, f)
-                    src = read(path, String)
-                    Meta.parseall(src; filename = path)
+                    Meta.parseall(read(path, String); filename = path)
                     checked += 1
                   end
                 end
@@ -91,3 +151,92 @@ jobs:
               println("Julia syntax check passed for ", checked, " files.")
             end
           '
+
+  julia-format:
+    name: Julia Format Check (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Julia
+        uses: julia-actions/setup-julia@v2
+        with:
+          version: "1"
+
+      - name: Cache Julia artifacts
+        uses: julia-actions/cache@v2
+
+      - name: Install JuliaFormatter in a throwaway environment
+        run: |
+          julia -e 'using Pkg; Pkg.activate(joinpath(ENV["RUNNER_TEMP"], "fmt")); Pkg.add(PackageSpec(name="JuliaFormatter", version="1"))'
+
+      - name: Check formatting with scripts/format_project.jl
+        run: julia --project="${RUNNER_TEMP}/fmt" scripts/format_project.jl --check
+
+  julia-tests:
+    name: Julia Tests (advisory, Gurobi-gated)
+    # Heavy: resolves and downloads the full dependency tree. Skip on PRs to
+    # save runner minutes; run on push/schedule/manual instead.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    continue-on-error: true
+    env:
+      GUROBI_WLSACCESSID: ${{ secrets.GUROBI_WLSACCESSID }}
+      GUROBI_WLSSECRET: ${{ secrets.GUROBI_WLSSECRET }}
+      GUROBI_LICENSENUM: ${{ secrets.GUROBI_LICENSENUM }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Julia
+        uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.10"
+
+      - name: Cache Julia artifacts
+        uses: julia-actions/cache@v2
+
+      - name: Resolve & instantiate dependencies
+        run: |
+          julia --project=. -e 'using Pkg; Pkg.resolve(); Pkg.instantiate()'
+
+      - name: Run full test suite (requires Gurobi WLS secrets)
+        if: ${{ env.GUROBI_WLSACCESSID != '' }}
+        env:
+          GRB_WLSACCESSID: ${{ secrets.GUROBI_WLSACCESSID }}
+          GRB_WLSSECRET: ${{ secrets.GUROBI_WLSSECRET }}
+          GRB_LICENSEID: ${{ secrets.GUROBI_LICENSENUM }}
+        run: julia --project=. test/runtests.jl
+
+      - name: Note when Gurobi secrets are absent
+        if: ${{ env.GUROBI_WLSACCESSID == '' }}
+        run: |
+          echo "::notice::Gurobi WLS secrets not configured; full solver tests skipped. \
+          Add GUROBI_WLSACCESSID / GUROBI_WLSSECRET / GUROBI_LICENSENUM to run them."
+
+  ci-success:
+    name: CI Success
+    if: always()
+    runs-on: ubuntu-latest
+    needs:
+      - actionlint
+      - shellcheck
+      - python-tests
+      - julia-syntax
+    steps:
+      - name: Fail if any required job failed or was cancelled
+        run: |
+          echo "actionlint=${{ needs.actionlint.result }}"
+          echo "shellcheck=${{ needs.shellcheck.result }}"
+          echo "python-tests=${{ needs.python-tests.result }}"
+          echo "julia-syntax=${{ needs.julia-syntax.result }}"
+          if [[ "${{ contains(needs.*.result, 'failure') }}" == "true" || \
+                "${{ contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "::error::One or more required CI jobs failed."
+            exit 1
+          fi
+          echo "All required CI jobs passed."

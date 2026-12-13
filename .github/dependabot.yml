@@ -1,0 +1,20 @@
+version: 2
+updates:
+  # Keep GitHub Actions pinned minors/majors fresh (security + new runner images).
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "ci"
+
+  # Python has no manifest beyond inline tools, but pip still tracks the
+  # tooling installed in workflows (pytest/ruff) and GUI requirements if added.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
