@@ -1,0 +1,31 @@
+
+PCM suite configuration
+  project_root = c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机
+  julia_project = c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机\pkg
+  input_file = c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机\data\data_118_clustered_pcm_8760.xlsx
+  output_root = c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机\output\pcm_com1_loadseasonal_h8760_yearly_adaptive
+  profiles = SubString{String}["baseline"]
+  methods = SubString{String}["adaptive_overlap"]
+  runs = 1
+  intervals = 365
+  window_hours = 24
+  network_constraints = 0
+  random_seed = 20260809
+  overlap_mode = ml_prediction
+  solver = gurobi
+  export_results = true
+  resume = false
+  horizon_preset = yearly (365 x 24 h = 8760 h)
+  固定窗 PCM 求解策略 = 由 method 入口显式注入
+  PCM_OVERLAP_MODE = ml_prediction（交叠窗方法强制使用 ML）
+PCM benchmark process parallelism: 1
+[2026-12-29T13:47:57.568] profile=baseline method=adaptive_overlap run=1
+PCM three-method benchmark complete: c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机\output\pcm_com1_loadseasonal_h8760_yearly_adaptive
+[1m1×36 DataFrame[0m
+[1m Row [0m│[1m profile  [0m[1m method           [0m[1m solver [0m[1m runs  [0m[1m successful_runs [0m[1m success_rate_pct [0m[1m median_wall_time_sec [0m[1m median_simulation_time_sec [0m[1m median_offline_training_time_sec [0m[1m median_offline_preprocess_time_sec [0m[1m median_allocated_mb [0m[1m median_peak_rss_mb [0m[1m median_total_cost [0m[1m startup_shutdown_cost [0m[1m fuel_cost [0m[1m reserve_cost [0m[1m load_shed_cost [0m[1m wind_curtail_cost [0m[1m physical_units [0m[1m equivalent_units [0m[1m state_reduction_pct [0m[1m median_integer_variables [0m[1m cluster_attempts [0m[1m cluster_successes [0m[1m cluster_fallbacks [0m[1m mean_overlap_hours [0m[1m max_overlap_hours [0m[1m ramp_event_intervals [0m[1m reference_repairs [0m[1m mean_pre_repair_cost_gap_pct [0m[1m speedup_vs_standard [0m[1m wall_time_delta_pct [0m[1m cost_delta_pct [0m[1m allocated_delta_pct [0m[1m peak_rss_delta_pct [0m[1m integer_reduction_pct [0m
+[1m     [0m│[90m String   [0m[90m String           [0m[90m String [0m[90m Int64 [0m[90m Int64           [0m[90m Float64          [0m[90m Float64              [0m[90m Float64                    [0m[90m Float64                          [0m[90m Float64                            [0m[90m Float64             [0m[90m Float64            [0m[90m Float64           [0m[90m Float64               [0m[90m Float64   [0m[90m Float64      [0m[90m Float64        [0m[90m Float64           [0m[90m Float64        [0m[90m Float64          [0m[90m Float64             [0m[90m Float64                  [0m[90m Float64          [0m[90m Float64           [0m[90m Float64           [0m[90m Float64            [0m[90m Float64           [0m[90m Float64              [0m[90m Float64           [0m[90m Float64                      [0m[90m Float64?            [0m[90m Float64?            [0m[90m Float64?       [0m[90m Float64?            [0m[90m Float64?           [0m[90m Float64?              [0m
+─────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   1 │ baseline  adaptive_overlap  gurobi      1                1             100.0                3789.5                     3744.93                               0.0                                 0.0            3.72925e6             1970.73          7.47916e8              2.74546e6  7.45171e8           0.0             0.0       -6.65825e-10           108.0             108.0                  0.0                    7776.0               0.0                0.0                0.0                12.0               12.0                   0.0                0.0                           0.0 [90m             missing [0m[90m             missing [0m[90m        missing [0m[90m             missing [0m[90m            missing [0m[90m               missing [0m
+Result catalogs exported for 1 runs under: c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机\output\pcm_com1_loadseasonal_h8760_yearly_adaptive
+
+PCM suite finished: c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机\output\pcm_com1_loadseasonal_h8760_yearly_adaptive

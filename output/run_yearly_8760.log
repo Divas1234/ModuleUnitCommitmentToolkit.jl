@@ -1,0 +1,35 @@
+
+PCM suite configuration
+  project_root = c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机
+  julia_project = c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机\pkg
+  input_file = c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机\data\data_118_clustered_pcm_8760.xlsx
+  output_root = c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机\output\pcm_com3_loadseasonal_h8760_yearly
+  profiles = SubString{String}["baseline"]
+  methods = SubString{String}["standard", "clustered_pcm", "adaptive_overlap"]
+  runs = 1
+  intervals = 365
+  window_hours = 24
+  network_constraints = 0
+  random_seed = 20260809
+  overlap_mode = ml_prediction
+  solver = gurobi
+  export_results = true
+  resume = false
+  horizon_preset = yearly (365 x 24 h = 8760 h)
+  固定窗 PCM 求解策略 = 由 method 入口显式注入
+  PCM_OVERLAP_MODE = ml_prediction（交叠窗方法强制使用 ML）
+PCM benchmark process parallelism: 3
+[2026-12-29T13:14:55.156] profile=baseline method=standard run=1
+[2026-12-29T13:14:55.268] profile=baseline method=clustered_pcm run=1
+[2026-12-29T13:14:55.269] profile=baseline method=adaptive_overlap run=1
+PCM three-method benchmark complete: c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机\output\pcm_com3_loadseasonal_h8760_yearly
+[1m3×36 DataFrame[0m
+[1m Row [0m│[1m profile  [0m[1m method           [0m[1m solver [0m[1m runs  [0m[1m successful_runs [0m[1m success_rate_pct [0m[1m median_wall_time_sec [0m[1m median_simulation_time_sec [0m[1m median_offline_training_time_sec [0m[1m median_offline_preprocess_time_sec [0m[1m median_allocated_mb [0m[1m median_peak_rss_mb [0m[1m median_total_cost [0m[1m startup_shutdown_cost [0m[1m fuel_cost      [0m[1m reserve_cost [0m[1m load_shed_cost [0m[1m wind_curtail_cost [0m[1m physical_units [0m[1m equivalent_units [0m[1m state_reduction_pct [0m[1m median_integer_variables [0m[1m cluster_attempts [0m[1m cluster_successes [0m[1m cluster_fallbacks [0m[1m mean_overlap_hours [0m[1m max_overlap_hours [0m[1m ramp_event_intervals [0m[1m reference_repairs [0m[1m mean_pre_repair_cost_gap_pct [0m[1m speedup_vs_standard [0m[1m wall_time_delta_pct [0m[1m cost_delta_pct [0m[1m allocated_delta_pct [0m[1m peak_rss_delta_pct [0m[1m integer_reduction_pct [0m
+[1m     [0m│[90m String   [0m[90m String           [0m[90m String [0m[90m Int64 [0m[90m Int64           [0m[90m Float64          [0m[90m Float64?             [0m[90m Float64?                   [0m[90m Float64                          [0m[90m Float64                            [0m[90m Float64?            [0m[90m Float64            [0m[90m Float64?          [0m[90m Float64?              [0m[90m Float64?       [0m[90m Float64?     [0m[90m Float64?       [0m[90m Float64?          [0m[90m Float64        [0m[90m Float64          [0m[90m Float64             [0m[90m Float64                  [0m[90m Float64          [0m[90m Float64           [0m[90m Float64           [0m[90m Float64?           [0m[90m Float64           [0m[90m Float64              [0m[90m Float64           [0m[90m Float64?                     [0m[90m Float64?            [0m[90m Float64?            [0m[90m Float64?       [0m[90m Float64?            [0m[90m Float64?           [0m[90m Float64?              [0m
+─────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   1 │ baseline  standard          gurobi      1                1             100.0               1742.11                      1722.3                               0.0                                 0.0            1.69406e6             1727.55          7.59095e8              2.50521e6        7.5659e8           0.0            -0.0                0.0           108.0             108.0               0.0                       7776.0               0.0                0.0                0.0                 0.0                0.0                   0.0                0.0                           0.0                  1.0                  0.0             0.0                  0.0              0.0                    0.0
+   2 │ baseline  clustered_pcm     gurobi      1                0               0.0 [90m           missing    [0m[90m                  missing   [0m                              0.0                                 0.0 [90m     missing         [0m            1936.04          0.0       [90m       missing         [0m[90m missing        [0m[90m    missing   [0m[90m      missing   [0m[90m         missing   [0m          108.0              31.0              71.2963                    2232.0             150.0              149.0                1.0                 0.0                0.0                   0.0                0.0                           0.0 [90m           missing   [0m[90m           missing   [0m         -100.0 [90m           missing   [0m            12.0682                71.2963
+   3 │ baseline  adaptive_overlap  gurobi      1                0               0.0 [90m           missing    [0m[90m                  missing   [0m                              0.0                                 0.0 [90m     missing         [0m            2024.4  [90m   missing         [0m[90m       missing         [0m[90m missing        [0m[90m    missing   [0m[90m      missing   [0m[90m         missing   [0m          108.0             108.0               0.0                       7776.0               0.0                0.0                0.0 [90m          missing   [0m               0.0                   0.0                0.0 [90m                    missing   [0m[90m           missing   [0m[90m           missing   [0m[90m      missing   [0m[90m           missing   [0m            17.1829                 0.0
+Result catalogs exported for 3 runs under: c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机\output\pcm_com3_loadseasonal_h8760_yearly
+
+PCM suite finished: c:\Users\15703\orca\workspaces\ModuleUnitCommitmentToolkit.jl\电机\output\pcm_com3_loadseasonal_h8760_yearly

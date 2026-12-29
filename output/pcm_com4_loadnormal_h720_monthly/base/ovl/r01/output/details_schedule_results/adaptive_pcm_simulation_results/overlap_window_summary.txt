@@ -1,0 +1,48 @@
+================================================================================
+ADAPTIVE OVERLAP WINDOW STATISTICAL REPORT
+================================================================================
+Total Scheduling Intervals : 30
+Execution Window Per Set   : 24 hours
+Decay Factor (alpha)       : 0.25
+Decay Threshold (epsilon)  : 0.10
+Calibration Time Excluded  : 126.33 seconds
+Slow-Start Generators      : 66 units (max static min_up/down param: 10h)
+Steady-State Decay Window  : 9 hours
+Average Overlap Window     : 12.00 hours
+Max Overlap Window         : 12 hours
+Min Overlap Window         : 12 hours
+Total Subproblem Solve Time: 432.91 seconds
+--------------------------------------------------------------------------------
+PER-INTERVAL OVERLAP WINDOW BREAKDOWN:
+--------------------------------------------------------------------------------
+Interval 1 | Start Hour   1 | Exec: 24h | Steady: 12h | UnitDwell:  0h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 23.69s
+Interval 2 | Start Hour  25 | Exec: 24h | Steady: 12h | UnitDwell:  6h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 5.81s
+Interval 3 | Start Hour  49 | Exec: 24h | Steady: 12h | UnitDwell:  2h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 9.98s
+Interval 4 | Start Hour  73 | Exec: 24h | Steady: 12h | UnitDwell:  6h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 9.71s
+Interval 5 | Start Hour  97 | Exec: 24h | Steady: 12h | UnitDwell:  2h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 16.87s
+Interval 6 | Start Hour 121 | Exec: 24h | Steady: 12h | UnitDwell:  6h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 7.73s
+Interval 7 | Start Hour 145 | Exec: 24h | Steady: 12h | UnitDwell:  1h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 11.33s
+Interval 8 | Start Hour 169 | Exec: 24h | Steady: 12h | UnitDwell:  7h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 12.67s
+Interval 9 | Start Hour 193 | Exec: 24h | Steady: 12h | UnitDwell:  7h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 8.17s
+Interval 10 | Start Hour 217 | Exec: 24h | Steady: 12h | UnitDwell:  1h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 9.52s
+Interval 11 | Start Hour 241 | Exec: 24h | Steady: 12h | UnitDwell:  5h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 11.43s
+Interval 12 | Start Hour 265 | Exec: 24h | Steady: 12h | UnitDwell:  2h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 19.86s
+Interval 13 | Start Hour 289 | Exec: 24h | Steady: 12h | UnitDwell:  7h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 16.90s
+Interval 14 | Start Hour 313 | Exec: 24h | Steady: 12h | UnitDwell:  1h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 27.31s
+Interval 15 | Start Hour 337 | Exec: 24h | Steady: 12h | UnitDwell:  7h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 17.97s
+Interval 16 | Start Hour 361 | Exec: 24h | Steady: 12h | UnitDwell:  8h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 10.11s
+Interval 17 | Start Hour 385 | Exec: 24h | Steady: 12h | UnitDwell:  1h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 16.15s
+Interval 18 | Start Hour 409 | Exec: 24h | Steady: 12h | UnitDwell:  4h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 13.83s
+Interval 19 | Start Hour 433 | Exec: 24h | Steady: 12h | UnitDwell:  1h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 19.54s
+Interval 20 | Start Hour 457 | Exec: 24h | Steady: 12h | UnitDwell:  7h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 16.69s
+Interval 21 | Start Hour 481 | Exec: 24h | Steady: 12h | UnitDwell:  6h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 14.42s
+Interval 22 | Start Hour 505 | Exec: 24h | Steady: 12h | UnitDwell:  5h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 16.69s
+Interval 23 | Start Hour 529 | Exec: 24h | Steady: 12h | UnitDwell:  3h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 10.88s
+Interval 24 | Start Hour 553 | Exec: 24h | Steady: 12h | UnitDwell:  3h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 13.74s
+Interval 25 | Start Hour 577 | Exec: 24h | Steady: 12h | UnitDwell:  7h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 14.92s
+Interval 26 | Start Hour 601 | Exec: 24h | Steady: 12h | UnitDwell:  4h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 20.62s
+Interval 27 | Start Hour 625 | Exec: 24h | Steady: 12h | UnitDwell:  7h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 15.80s
+Interval 28 | Start Hour 649 | Exec: 24h | Steady: 12h | UnitDwell:  3h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 12.59s
+Interval 29 | Start Hour 673 | Exec: 24h | Steady: 12h | UnitDwell:  7h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 14.74s
+Interval 30 | Start Hour 697 | Exec: 24h | Steady: 12h | UnitDwell:  6h | Ramp: false ( 0h) | Limiting: steady           | Final Overlap: 12h | Total Solved: 36h | Solve: 13.25s
+================================================================================

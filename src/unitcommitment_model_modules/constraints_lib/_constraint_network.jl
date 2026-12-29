@@ -21,7 +21,8 @@ function add_transmission_constraints!(scuc::Model, NT, NG, ND, NC, NW, NL, NS, 
         Δpw = scuc[:Δpw]
 
         ph = check_var_exists(scuc, "ph") ? scuc[:ph] : nothing
-        tem_NH = ph !== nothing ? size(ph, 1) : 0
+        # ph is defined as [1:(NH * NS), 1:NT]; per-scenario hydro count is size(ph, 1) ÷ NS.
+        tem_NH = ph !== nothing ? size(ph, 1) ÷ NS : 0
 
         # Check if storage variables exist before accessing them
         # pc⁺ = scuc[:pc⁺]
@@ -42,7 +43,7 @@ function add_transmission_constraints!(scuc::Model, NT, NG, ND, NC, NW, NL, NS, 
                 push!(transmissionline_powerflow_upbound_constr,
                     @constraint(scuc, [s = 1:NS, t = 1:NT],
                         sum(subGsdf_units[i] * pg₀[i + (s - 1) * NG, t] for i ∈ 1:NG) +
-                        ((isnothing(ph) && tem_NH == 0) ? 0 : sum(subGsdf_hydros[h] * ph[h, t] for h ∈ 1:tem_NH)) +
+                        ((isnothing(ph) && tem_NH == 0) ? 0 : sum(subGsdf_hydros[h] * ph[(s - 1) * tem_NH + h, t] for h ∈ 1:tem_NH)) +
                         sum(subGsdf_winds[w] * (winds.scenarios_curve[s, t] * winds.p_max[w, 1] - Δpw[(s - 1) * NW + w, t]) for w ∈ 1:NW) -
                         sum(subGsdf_loads[d] * (loads.load_curve[d, t] - Δpd[(s - 1) * ND + d, t]) for d ∈ 1:ND) + sum(
                         # Check if NC > 0, storage variables exist, and subGsdf_psses is valid before summing storage contribution
@@ -51,7 +52,7 @@ function add_transmission_constraints!(scuc::Model, NT, NG, ND, NC, NW, NL, NS, 
                 push!(transmissionline_powerflow_downbound_constr,
                     @constraint(scuc, [s = 1:NS, t = 1:NT],
                         sum(subGsdf_units[i] * pg₀[i + (s - 1) * NG, t] for i ∈ 1:NG) +
-                        ((isnothing(ph) && tem_NH == 0) ? 0 : sum(subGsdf_hydros[h] * ph[h, t] for h ∈ 1:tem_NH)) +
+                        ((isnothing(ph) && tem_NH == 0) ? 0 : sum(subGsdf_hydros[h] * ph[(s - 1) * tem_NH + h, t] for h ∈ 1:tem_NH)) +
                         sum(subGsdf_winds[w] * (winds.scenarios_curve[s, t] * winds.p_max[w, 1] - Δpw[(s - 1) * NW + w, t]) for w ∈ 1:NW) -
                         sum(subGsdf_loads[d] * (loads.load_curve[d, t] - Δpd[(s - 1) * ND + d, t]) for d ∈ 1:ND) + sum(
                         # Check if NC > 0, storage variables exist, and subGsdf_psses is valid before summing storage contribution

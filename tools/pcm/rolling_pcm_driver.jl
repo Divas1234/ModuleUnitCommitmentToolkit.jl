@@ -19,6 +19,18 @@ include("../../src/read_inputdata_modules/readdatas.jl")
 include("standard_pcm/period_scuc.jl")
 include("config/load_profiles.jl")
 
+# 固定窗方法同样要支持月度等长时域：原始算例曲线不足时按周期重复补齐，
+# 与交叠窗入口的 `repeat_time_series_to_horizon` 保持一致的口径。
+if !isdefined(@__MODULE__, :_repeat_curve_to_horizon)
+    function _repeat_curve_to_horizon(curve::AbstractMatrix{<:Real}, target_hours::Int)
+        source_hours = size(curve, 2)
+        source_hours == 0 && error("Cannot extend an empty time-series curve.")
+        repeat_count = cld(target_hours, source_hours)
+        extended = repeat(Matrix{Float64}(curve), 1, repeat_count)
+        return extended[:, 1:target_hours]
+    end
+end
+
 using Random
 
 PCM_RANDOM_SEED = parse(Int, get(ENV, "PCM_RANDOM_SEED", "20260809"))
@@ -58,6 +70,16 @@ println("  Formulation: $PCM_FORMULATION_NAME")
 println("  Scheduling intervals: $patch_scheduling_ids_numssets")
 println("  Time periods per interval: $mini_NT")
 println("  Total planning horizon: $(patch_scheduling_ids_numssets * mini_NT) periods")
+
+# 月度（或任意超过原始曲线长度）滚动窗时，先把负荷/风电曲线按周期延长到
+# 完整时域，再按窗口切片；避免后期滚动切片越界导致计算中断。
+required_horizon = mini_NT * patch_scheduling_ids_numssets
+if size(loads.load_curve, 2) < required_horizon
+    loads.load_curve = _repeat_curve_to_horizon(loads.load_curve, required_horizon)
+end
+if size(winds.scenarios_curve, 2) < required_horizon
+    winds.scenarios_curve = _repeat_curve_to_horizon(winds.scenarios_curve, required_horizon)
+end
 
 total_scheduled_cost = zeros(patch_scheduling_ids_numssets + 1, 7)
 pre_scheduling_results = Dict{String, Array{Float64}}()

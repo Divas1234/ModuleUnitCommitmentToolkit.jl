@@ -1,0 +1,4 @@
+profile,method,run,solver,status,wall_time_sec,simulation_time_sec,offline_training_time_sec,offline_preprocess_time_sec,allocated_mb,peak_rss_mb,total_cost,startup_shutdown_cost,fuel_cost,reserve_cost,load_shed_cost,wind_curtail_cost,physical_units,equivalent_units,state_reduction_pct,commitment_integer_variables,cluster_attempts,cluster_successes,cluster_fallbacks,overlap_windows_h,average_overlap_hours,max_overlap_hours,ramp_event_intervals,reference_repairs,pre_repair_cost_gap_pct
+baseline,standard,1,gurobi,OK,1742.1064092,1722.3040001392365,0.0,0.0,1.6940616627912521e6,1727.5546875,7.5909542046673e8,2.50521400002e6,7.5659020646671e8,0.0,-0.0,0.0,108.0,108.0,0.0,7776.0,0.0,0.0,0.0,,0.0,0.0,0.0,0.0,0.0
+baseline,clustered_pcm,1,gurobi,FAILED,,,0.0,0.0,,1936.0390625,0.0,,,,,,108.0,31.0,71.2962962962963,2232.0,150.0,149.0,1.0,,0.0,0.0,0.0,0.0,0.0
+baseline,adaptive_overlap,1,gurobi,FAILED,,,0.0,0.0,,2024.3984375,,,,,,,108.0,108.0,0.0,7776.0,0.0,0.0,0.0,,,,,,

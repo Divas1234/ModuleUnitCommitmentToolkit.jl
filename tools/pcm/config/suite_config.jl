@@ -14,6 +14,25 @@ env_bool(name, default=false) = lowercase(strip(get(ENV, name, string(default)))
 env_list(name, default) = filter(!isempty, strip.(split(get(ENV, name, default), ',')))
 
 function load_config()
+    preset = lowercase(strip(get(ENV, "PCM_HORIZON_PRESET", "")))
+    if preset == "monthly"
+        # 月度尺度：30 天 × 24 h = 720 h（30 个滚动区间）。自适应交叠窗的离线
+        # 训练切换为 fast_max_overlap，避免 sweep 在月度时域枚举数百个起点。
+        get!(ENV, "PCM_INTERVALS", "30")
+        get!(ENV, "PCM_TRAINING_MODE", "fast_max_overlap")
+        preset_label = "monthly (30 x 24 h = 720 h)"
+    elseif preset == "yearly"
+        # 年度尺度：365 天 × 24 h = 8760 h（365 个滚动区间），需配合 8760 h 负荷
+        # 算例工作簿（如 data_118_clustered_pcm_8760.xlsx）使用。
+        get!(ENV, "PCM_INTERVALS", "365")
+        get!(ENV, "PCM_TRAINING_MODE", "fast_max_overlap")
+        preset_label = "yearly (365 x 24 h = 8760 h)"
+    elseif preset == ""
+        preset_label = "default (3 x 24 h = 72 h)"
+    else
+        throw(ArgumentError("Unsupported PCM_HORIZON_PRESET='$preset'. Use monthly, yearly, or leave empty."))
+    end
+
     intervals = parse(Int, get(ENV, "PCM_INTERVALS", "3"))
     window_hours = parse(Int, get(ENV, "PCM_WINDOW_HOURS", "24"))
     stamp = Dates.format(now(), "yyyymmdd_HHMMSS")
@@ -34,6 +53,7 @@ function load_config()
         solver = get(ENV, "PCM_SOLVER", "gurobi"),
         export_results = env_bool("PCM_EXPORT_RESULT_CATALOG", true),
         resume = env_bool("PCM_BENCHMARK_RESUME", true),
+        horizon_preset = preset_label,
     )
 end
 
