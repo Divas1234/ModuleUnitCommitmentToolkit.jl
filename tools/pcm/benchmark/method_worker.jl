@@ -51,5 +51,6 @@ row=DataFrame(; timestamp = [string(now())], method = [METHOD], load_profile = [
     extended_integer_variables = [extended_integer_variables],
     cluster_fallbacks = [cluster_fallbacks], total_cost = [total_cost], failure = [failure])
 mkpath(dirname(METRICS_PATH))
-CSV.write(METRICS_PATH, row; append = isfile(METRICS_PATH), writeheader = !isfile(METRICS_PATH))
+# 每个 run_dir 只保留本次进程的计量；覆盖写入，避免 FAILED 后续跑成功后仍读到旧行。
+CSV.write(METRICS_PATH, row)
 status=="OK" || error(failure)

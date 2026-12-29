@@ -330,6 +330,8 @@ function run_one(; project_root = PROJECT_ROOT, julia_project = joinpath(project
 		# Re-run it after a code or solver-policy fix while preserving successful
 		# methods in the same batch directory.
 		println("[$(now())] profile=$(profile) method=$(method) run=$(run_number) RESUME retry status=$(isempty(status) ? "UNKNOWN" : status)")
+		# 清掉失败计量，避免重试过程中误读旧 FAILED，也防止 worker 追加脏行。
+		rm(metrics_path; force = true)
 	end
 	command = `$(Base.julia_cmd()) --project=$(julia_project) $(joinpath(project_root, "tools", "pcm", "benchmark", "method_worker.jl"))`
 	integrated_reference = lowercase(method) == "integrated_uc"

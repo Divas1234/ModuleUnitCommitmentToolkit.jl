@@ -72,7 +72,7 @@ output/archive/pcm_118_normal_vs_extreme_20260808_194121/summaryanalysisreport.m
 julia --project=pkg test/runtests.jl
 ```
 
-最近一次兼容性验证结果为 `291/291` 通过。
+最近一次兼容性验证结果为 `347/347` 通过。
 
 ## 依赖
 

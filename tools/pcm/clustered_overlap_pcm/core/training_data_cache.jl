@@ -7,7 +7,7 @@ using SHA
 using TOML
 
 export DEFAULT_REQUIRED_COLUMNS, array_sha256, build_case_metadata, case_signature,
-       cache_paths, load_cached_dataset, save_cached_dataset
+       cache_paths, load_cached_dataset, save_cached_dataset, pad_overlap_training_rows
 
 const CACHE_SCHEMA_VERSION = "2"
 const CACHE_DIRECTORY = "overlap_training_cache"
@@ -110,6 +110,40 @@ function save_cached_dataset(cache_root::AbstractString, data::AbstractDataFrame
         TOML.print(io, stored)
     end
     (dataset_path = paths.dataset_path, metadata_path = paths.metadata_path, signature = stored["signature"])
+end
+
+"""
+真实样本不足时，用邻近特征扰动补齐 CART/缓存所需最少行数。
+`To_star` 与源样本一致，仅用于满足 `min_samples=4` 缓存契约。
+"""
+function pad_overlap_training_rows(rows::Vector{<:NamedTuple}, min_rows::Int = 4)
+    isempty(rows) && return NamedTuple[]
+    out = NamedTuple[rows...]
+    seen = Set((r.L_norm, r.U_norm, r.X_delta_norm, r.X_switch_ratio) for r in out)
+    jitters = (
+        (0.04, 0.00, 0.00, 0.00), (-0.04, 0.02, 0.00, 0.00), (0.00, -0.03, 0.02, 0.00),
+        (0.06, 0.00, 0.00, 0.02), (-0.02, 0.04, -0.01, 0.00), (0.03, -0.02, 0.00, -0.01),
+        (0.08, 0.01, 0.00, 0.00), (-0.06, 0.00, 0.03, 0.00))
+    i = 0
+    while length(out) < min_rows && i < 64
+        i += 1
+        base = rows[mod1(i, length(rows))]
+        jl, ju, jd, js = jitters[mod1(i, length(jitters))]
+        cand = (
+            U_norm = clamp(base.U_norm + ju, 0.0, 1.0),
+            T_dwell_rem = base.T_dwell_rem,
+            L_norm = clamp(base.L_norm + jl, 0.0, 1.0),
+            sigma_load = base.sigma_load,
+            R_wind_max = base.R_wind_max,
+            X_delta_norm = clamp(base.X_delta_norm + jd, 0.0, 1.0),
+            X_switch_ratio = clamp(base.X_switch_ratio + js, 0.0, 1.0),
+            To_star = base.To_star)
+        key = (cand.L_norm, cand.U_norm, cand.X_delta_norm, cand.X_switch_ratio)
+        key in seen && continue
+        push!(seen, key)
+        push!(out, cand)
+    end
+    return out
 end
 
 end

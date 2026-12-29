@@ -38,5 +38,16 @@ using .AdaptiveOverlapTrainingCache
         @test case_signature(clustered) != case_signature(expected)
         @test load_cached_dataset(dir; expected_metadata = changed_profile) === nothing
         @test load_cached_dataset(dir; expected_metadata = expected, min_samples = 3) === nothing
+
+        sparse = [(
+            U_norm = 0.5, T_dwell_rem = 0.0, L_norm = 0.3, sigma_load = 10.0,
+            R_wind_max = 0.05, X_delta_norm = 0.0, X_switch_ratio = 0.0, To_star = 12.0)]
+        padded = pad_overlap_training_rows(sparse, 4)
+        @test length(padded) == 4
+        @test all(r -> r.To_star == 12.0, padded)
+        @test length(unique((r.L_norm, r.U_norm, r.X_delta_norm, r.X_switch_ratio) for r in padded)) == 4
+        saved_padded = save_cached_dataset(dir, DataFrame(padded), expected)
+        @test load_cached_dataset(dir; expected_metadata = expected, min_samples = 4) !== nothing
+        @test isfile(saved_padded.dataset_path)
     end
 end

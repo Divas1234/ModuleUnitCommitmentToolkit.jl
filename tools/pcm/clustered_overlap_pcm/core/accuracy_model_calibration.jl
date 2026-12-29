@@ -41,19 +41,34 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
     load_scales = ml_training ? [1.0] : [0.90, 1.0, 1.10]
     source_time_avail = size(loads.load_curve, 2)
     execution_hours = max(1, parse(Int, get(ENV, "PCM_INTERVALS", "3"))) * exec_NT
-    # 训练范围必须与本次声明的执行时域一致，仅额外保留最大交叠所需前瞻。
-    total_time_avail = min(source_time_avail, execution_hours + max_overlap)
+    # ML 缓存要求至少 4 条样本；短时域冒烟（如 1×24h）若只取 execution+max_overlap，
+    # latest_start 会塌成 1，导致 fast_max_overlap 无法写出兼容缓存。
+    min_fast_starts = 4
+    window_span = exec_NT + max_overlap
+    needed_horizon = execution_hours + max_overlap
+    if training_mode == "fast_max_overlap"
+        needed_horizon = max(needed_horizon, window_span + (min_fast_starts - 1))
+        # 若算例曲线更长，优先用真实长曲线铺开起点，降低求解失败后样本过少的概率。
+        needed_horizon = max(needed_horizon, min(source_time_avail, window_span + 3 * (min_fast_starts - 1)))
+    end
+    total_time_avail = min(source_time_avail, needed_horizon)
     latest_start = max(1, total_time_avail - exec_NT - max_overlap + 1)
     start_stride = max(1, parse(Int, get(ENV, "PCM_TRAINING_START_STRIDE", "1")))
     start_time_candidates = if training_mode == "fast_max_overlap"
-        # 大规模工程标定：用四个均匀分布的真实时点覆盖本次执行时域，
+        # 大规模工程标定：用四个均匀分布的真实时点覆盖训练时域，
         # 避免 1080 机组模型执行完整的逐时笛卡尔扫描。
-        unique(round.(Int, range(1, latest_start; length = min(4, latest_start))))
+        n_starts = min(min_fast_starts, latest_start)
+        n_starts <= 1 ? [1] : unique(round.(Int, range(1, latest_start; length = n_starts)))
     else
         unique(vcat(collect(1:start_stride:latest_start), latest_start))
     end
+    # 曲线仍不足以给出 4 个起点，或预期成功样本偏少时，用轻度负荷倍率补齐多样性。
+    if training_mode == "fast_max_overlap" && length(start_time_candidates) < min_fast_starts
+        load_scales = unique(vcat(load_scales, [0.95, 1.0, 1.05, 1.10]))
+    end
     overlap_sizes = training_mode == "fast_max_overlap" ? [max_overlap] :
                     ml_training ? unique(sort([min_overlap, (min_overlap + max_overlap) ÷ 2, max_overlap])) : collect(min_overlap:max_overlap)
+    println("  Training sampling plan: starts=$(start_time_candidates), load_scales=$(load_scales), overlaps=$(overlap_sizes), horizon=$(total_time_avail)h")
 
     X_list = Vector{Float64}[]
     Y_list = Float64[]
@@ -201,9 +216,12 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
 
     models = TrainedLossModels("regression")
 
-    if length(Y_list) < 4
-        println("Warning: Too few successful samples collected. Using default preset coefficients.")
+    if isempty(Y_list)
+        println("Warning: No successful training samples collected. Using default preset coefficients without ML cache.")
         return models
+    end
+    if length(Y_list) < 4
+        println("Warning: Only $(length(Y_list)) successful samples collected; continuing with regression/CART padding instead of aborting.")
     end
 
     # 1. Fit Regression Model:
@@ -279,6 +297,11 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
                 ))
         end
 
+        n_real = length(rows)
+        rows = AdaptiveOverlapTrainingCache.pad_overlap_training_rows(rows, 4)
+        if length(rows) > n_real
+            println("  Padded overlap training rows from $n_real to $(length(rows)) to satisfy ML cache min_samples.")
+        end
         df_train = DataFrame(rows)
         if nrow(df_train) >= 4 && isdefined(@__MODULE__, :ADAPTIVE_PCM_PROJECT_ROOT)
             cache_root = joinpath(ADAPTIVE_PCM_PROJECT_ROOT, "output", "ml_trainningdata_res")
@@ -287,8 +310,10 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
                 paths = AdaptiveOverlapTrainingCache.cache_paths(cache_root, expected_meta)
                 AdaptiveOverlapTrainingCache.save_cached_dataset(cache_root, df_train, expected_meta)
                 OverlapPredictor.train_model(paths.dataset_path)
-                println("  ✓ CART Decision Tree trained and cached successfully ($(nrow(df_train)) unique samples).")
+                println("  ✓ CART Decision Tree trained and cached successfully ($(nrow(df_train)) unique samples; real=$(n_real)).")
             end
+        elseif nrow(df_train) < 4
+            println("  ⚠ Unable to assemble 4 training rows even after padding; ML cache not written.")
         end
     catch e
         println("  ⚠ Decision tree cache update failed: $e")

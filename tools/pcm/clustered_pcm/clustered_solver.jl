@@ -543,11 +543,21 @@ if !isdefined(@__MODULE__, :_TRUE_CLUSTERED_PCM_SOLVER_INCLUDED)
 		paths=AnonymousUnitPath[]
 		mapping=Dict{Int, Int}()
 		fast_assignment_feasible=true
+		residence_flow_failed=false
+		residence_flow_message=""
 		physical=_pcm_physical_units(clusters, units)
 		for c ∈ clusters
 			q=check_cluster_trajectory_feasibility(c, vec(Ui[c.id, :]), vec(Yi[c.id, :]), vec(Zi[c.id, :]), _pcm_initial_states(c, units))
 			checks[c.id]=q
-			q.feasible||return (feasible = false, stage = :residence_flow, message = q.diagnostic_message, checks = checks)
+			if !q.feasible
+				# 构造性驻留流失败不等于聚类主问题不可修复。先保留主问题 U/Y/Z，
+				# 交给下方精确簇内 MILP（含有界计数修复），避免过早回退到全量单机 SCUC。
+				residence_flow_failed=true
+				fast_assignment_feasible=false
+				residence_flow_message=q.diagnostic_message
+				println("    Residence-flow constructive certificate failed for cluster $(c.id): $(q.diagnostic_message)")
+				continue
+			end
 			mp=assign_paths_to_physical_units(c, q.paths, physical)
 			if mp===nothing
 				# 匿名流路径的贪心映射不是可行性证书。保留聚类解并转入下方
@@ -596,10 +606,15 @@ if !isdefined(@__MODULE__, :_TRUE_CLUSTERED_PCM_SOLVER_INCLUDED)
 			solve_exact_unit_disaggregation(schedules, physical; network_data=net,
 				optimizer=optimizer, tolerance=tolerance, diagnose_counts=true)
 		end
-		dis=fast_assignment_feasible ?
-			solve_unit_disaggregation(schedules, assigned, physical; network_data = net, optimizer = optimizer, tolerance = tolerance) :
+		dis=if residence_flow_failed
+			println("    Trying exact cluster-internal certificate after residence-flow failure: $residence_flow_message")
 			exact_physical_certificate()
-		if !dis.feasible && dis.feedback.failure_stage != :network
+		elseif fast_assignment_feasible
+			solve_unit_disaggregation(schedules, assigned, physical; network_data = net, optimizer = optimizer, tolerance = tolerance)
+		else
+			exact_physical_certificate()
+		end
+		if !dis.feasible && !residence_flow_failed && dis.feedback.failure_stage != :network
 			# Fast anonymous-path assignment is intentionally cheap but may choose
 			# a poor shutdown order.  Certify the same aggregate U/Y/Z/P trajectory
 			# with an exact cluster-internal assignment before declaring fallback.
@@ -607,6 +622,25 @@ if !isdefined(@__MODULE__, :_TRUE_CLUSTERED_PCM_SOLVER_INCLUDED)
 			dis=exact_physical_certificate()
 		end
 		if !dis.feasible
+			# 驻留流构造失败且精确证书仍未通过时，优先拆开失败簇，而不是直接全量回退。
+			if residence_flow_failed && targeted_refinements<max_targeted_refinements &&
+				C/NG<=1-parse(Float64,get(ENV,"PCM_CLUSTER_MIN_STATE_REDUCTION_PCT","40"))/100
+				failed_clusters=[c.id for c ∈ clusters
+					if haskey(checks, c.id) && !checks[c.id].feasible && length(c.unit_indices)>1]
+				bad=isempty(failed_clusters) ? nothing : first(failed_clusters)
+				if bad !== nothing
+					new_expanded=union(expanded_units, Set(clusters[bad].unit_indices))
+					println("    Targeted refinement $(targeted_refinements+1): expanding residence-flow-failed cluster $bad ($(length(clusters[bad].unit_indices)) units) before full SCUC fallback")
+					return solve_true_clustered_pcm_window(
+						NT, NB, NG, ND, units, loads, winds, lines, config_param, NL, hydros, NH;
+						optimizer=optimizer, tolerance=tolerance, feedback_lines=feedback_lines,
+						iteration=iteration, max_iterations=max_iterations, max_cluster_size=max_cluster_size,
+						refinement_used=refinement_used, physical_cuts=NamedTuple[], physical_iteration=1,
+						max_physical_iterations=max_physical_iterations, expanded_units=new_expanded,
+						targeted_refinements=targeted_refinements+1, max_targeted_refinements=max_targeted_refinements,
+						use_output_state=use_output_state, output_bins=output_bins)
+				end
+			end
 			if dis.feedback.failure_stage==:count_trajectory &&
 				targeted_refinements<max_targeted_refinements && !isempty(dis.feedback.affected_clusters) &&
 				C/NG<=1-parse(Float64,get(ENV,"PCM_CLUSTER_MIN_STATE_REDUCTION_PCT","40"))/100

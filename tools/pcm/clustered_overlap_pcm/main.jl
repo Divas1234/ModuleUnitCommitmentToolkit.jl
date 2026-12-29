@@ -11,7 +11,7 @@ overlap_formulation in (:standard, :clustered) ||
     throw(ArgumentError("Unsupported overlap formulation: $overlap_formulation"))
 
 ENV["PCM_USE_CLUSTERED_UC"] = overlap_formulation === :clustered ? "true" : "false"
-ENV["PCM_OVERLAP_MODE"] = "ml_prediction"
+get!(ENV, "PCM_OVERLAP_MODE", "ml_prediction")
 # 交叠窗会放大时域；较少的出力状态分箱显著压缩扩展凸包。用户仍可用
 # PCM_CLUSTER_OUTPUT_BINS 覆盖，固定窗 clustered_pcm 的默认精度不受影响。
 performance_mode = lowercase(get(ENV, "PCM_PERFORMANCE_MODE", "fast"))
