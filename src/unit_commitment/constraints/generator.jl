@@ -26,8 +26,8 @@ function add_unit_operation_constraints!(scuc::Model, NT, NG, units, onoffinit)
     su₀ = scuc[:su₀]
     sd₀ = scuc[:sd₀]
 
-    units_minuptime_constr = Vector{ConType}()
-    units_mindowntime_constr = Vector{ConType}()
+    units_minuptime_constr = ConstraintRef[]
+    units_mindowntime_constr = ConstraintRef[]
 
     # --- Minimum Up and Down Time Constraints ---
     has_t0 = hasproperty(units, :t_0) && length(units.t_0) >= NG

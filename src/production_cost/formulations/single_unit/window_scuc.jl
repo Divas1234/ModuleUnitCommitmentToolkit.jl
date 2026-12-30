@@ -56,6 +56,26 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
             extended_integer_variables = PCM_CLUSTER_EXTENDED_INTEGER_VARIABLES[],
         )
     end
+
+    function reset_pcm_disaggregation_stats!()
+        if isdefined(@__MODULE__, :ClusteredDisaggregation) &&
+           isdefined(ClusteredDisaggregation, :reset_pcm_disaggregation_stats!)
+            return ClusteredDisaggregation.reset_pcm_disaggregation_stats!()
+        end
+        return (fast_calls = 0, fast_successes = 0, fast_time_sec = 0.0,
+            exact_calls = 0, exact_successes = 0, exact_time_sec = 0.0,
+            total_calls = 0, total_successes = 0, total_time_sec = 0.0)
+    end
+
+    function snapshot_pcm_disaggregation_stats()
+        if isdefined(@__MODULE__, :ClusteredDisaggregation) &&
+           isdefined(ClusteredDisaggregation, :snapshot_pcm_disaggregation_stats)
+            return ClusteredDisaggregation.snapshot_pcm_disaggregation_stats()
+        end
+        return (fast_calls = 0, fast_successes = 0, fast_time_sec = 0.0,
+            exact_calls = 0, exact_successes = 0, exact_time_sec = 0.0,
+            total_calls = 0, total_successes = 0, total_time_sec = 0.0)
+    end
     #---------------------------------------------------------------------------------------------------
 
     """

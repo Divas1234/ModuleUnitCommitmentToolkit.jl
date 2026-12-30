@@ -151,6 +151,7 @@ function execute_adaptive_overlap_pcm(
         end
         calibration_time = time() - calibration_start
         reset_pcm_cluster_stats!()
+        isdefined(@__MODULE__, :reset_pcm_disaggregation_stats!) && reset_pcm_disaggregation_stats!()
 
         slow_units, _, T_unit_req = classify_generator_speed(d.units; slow_threshold = slow_threshold)
         T_steady_req = calculate_boundary_sensitivity_decay(alpha, epsilon)
@@ -294,6 +295,9 @@ function execute_adaptive_overlap_pcm(
             slow_unit_count = length(slow_units),
             steady_state_decay_h = T_steady_req,
             unit_dwell_h = T_unit_req,
+            cluster_stats = stats_snap,
+            disaggregation_stats = isdefined(@__MODULE__, :snapshot_pcm_disaggregation_stats) ?
+                snapshot_pcm_disaggregation_stats() : nothing,
         )
     end
 end

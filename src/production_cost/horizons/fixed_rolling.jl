@@ -65,6 +65,8 @@ function execute_fixed_horizon_pcm(
 )
     Random.seed!(cfg.random_seed)
     t_start_wall = time()
+    isdefined(@__MODULE__, :reset_pcm_cluster_stats!) && reset_pcm_cluster_stats!()
+    isdefined(@__MODULE__, :reset_pcm_disaggregation_stats!) && reset_pcm_disaggregation_stats!()
     perf = cfg.performance_mode
 
     env_pairs = Pair{String, String}[]
@@ -148,6 +150,10 @@ function execute_fixed_horizon_pcm(
         end
 
         elapsed = time() - t_start_wall
+        cluster_stats_snapshot = isdefined(@__MODULE__, :snapshot_pcm_cluster_stats) ?
+            snapshot_pcm_cluster_stats() : nothing
+        disaggregation_stats_snapshot = isdefined(@__MODULE__, :snapshot_pcm_disaggregation_stats) ?
+            snapshot_pcm_disaggregation_stats() : nothing
         return (
             method = method_label,
             formulation = formulation_sym,
@@ -164,6 +170,8 @@ function execute_fixed_horizon_pcm(
             interval_times = interval_times,
             commitment = full_x,
             dispatch = full_p,
+            cluster_stats = cluster_stats_snapshot,
+            disaggregation_stats = disaggregation_stats_snapshot,
         )
     end
 end

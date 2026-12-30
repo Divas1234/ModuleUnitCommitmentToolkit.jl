@@ -2,12 +2,63 @@ module ClusteredDisaggregation
 using JuMP, GLPK
 import MathOptInterface as MOI
 
+const PCM_DISAGG_FAST_CALLS = Threads.Atomic{Int}(0)
+const PCM_DISAGG_FAST_SUCCESSES = Threads.Atomic{Int}(0)
+const PCM_DISAGG_FAST_TIME_SEC = Threads.Atomic{Float64}(0.0)
+const PCM_DISAGG_EXACT_CALLS = Threads.Atomic{Int}(0)
+const PCM_DISAGG_EXACT_SUCCESSES = Threads.Atomic{Int}(0)
+const PCM_DISAGG_EXACT_TIME_SEC = Threads.Atomic{Float64}(0.0)
+
+function reset_pcm_disaggregation_stats!()
+	Threads.atomic_xchg!(PCM_DISAGG_FAST_CALLS, 0)
+	Threads.atomic_xchg!(PCM_DISAGG_FAST_SUCCESSES, 0)
+	Threads.atomic_xchg!(PCM_DISAGG_FAST_TIME_SEC, 0.0)
+	Threads.atomic_xchg!(PCM_DISAGG_EXACT_CALLS, 0)
+	Threads.atomic_xchg!(PCM_DISAGG_EXACT_SUCCESSES, 0)
+	Threads.atomic_xchg!(PCM_DISAGG_EXACT_TIME_SEC, 0.0)
+	return snapshot_pcm_disaggregation_stats()
+end
+
+function snapshot_pcm_disaggregation_stats()
+	fast_calls = PCM_DISAGG_FAST_CALLS[]
+	fast_successes = PCM_DISAGG_FAST_SUCCESSES[]
+	fast_time_sec = PCM_DISAGG_FAST_TIME_SEC[]
+	exact_calls = PCM_DISAGG_EXACT_CALLS[]
+	exact_successes = PCM_DISAGG_EXACT_SUCCESSES[]
+	exact_time_sec = PCM_DISAGG_EXACT_TIME_SEC[]
+	return (
+		fast_calls = fast_calls,
+		fast_successes = fast_successes,
+		fast_time_sec = fast_time_sec,
+		exact_calls = exact_calls,
+		exact_successes = exact_successes,
+		exact_time_sec = exact_time_sec,
+		total_calls = fast_calls + exact_calls,
+		total_successes = fast_successes + exact_successes,
+		total_time_sec = fast_time_sec + exact_time_sec,
+	)
+end
+
+function _record_disaggregation_call!(kind::Symbol, success::Bool, elapsed_sec::Float64)
+	if kind === :fast
+		Threads.atomic_add!(PCM_DISAGG_FAST_CALLS, 1)
+		success && Threads.atomic_add!(PCM_DISAGG_FAST_SUCCESSES, 1)
+		Threads.atomic_add!(PCM_DISAGG_FAST_TIME_SEC, elapsed_sec)
+	else
+		Threads.atomic_add!(PCM_DISAGG_EXACT_CALLS, 1)
+		success && Threads.atomic_add!(PCM_DISAGG_EXACT_SUCCESSES, 1)
+		Threads.atomic_add!(PCM_DISAGG_EXACT_TIME_SEC, elapsed_sec)
+	end
+	return nothing
+end
+
 export ClusterSpec, InitialUnitState, PhysicalUnitData, NetworkData, ClusterSchedule, AnonymousUnitPath, TrajectoryCheckResult,
 	   DisaggregationFeedback, UnitDisaggregationResult, check_cluster_trajectory_feasibility, decompose_state_flow_to_paths,
 	   assign_paths_to_physical_units, solve_unit_disaggregation, solve_exact_unit_disaggregation,
 	   run_cluster_disaggregation, validate_disaggregation,
 	   DISAGGREGATION_STRESS_METHODS, solve_lp_fixed_global, solve_lp_fixed_cluster, solve_lp_relaxed_joint,
-	   solve_exact_self_balancing, disaggregate_with_method
+	   solve_exact_self_balancing, disaggregate_with_method,
+	   reset_pcm_disaggregation_stats!, snapshot_pcm_disaggregation_stats
 
 Base.@kwdef struct ClusterSpec
 	id::Int
@@ -322,7 +373,7 @@ function _dispatch(schedules, pathpairs, units, net, diag, optimizer)
 		line = value.(lp) .+ value.(lm), dev = diag ? value.(dp) .- value.(dm) : zeros(C, T), status = status, solved = true)
 end
 
-function solve_unit_disaggregation(sol, assigned, data, bus = nothing, line = nothing, load = nothing, ptdf = nothing;
+function _solve_unit_disaggregation_impl(sol, assigned, data, bus = nothing, line = nothing, load = nothing, ptdf = nothing;
 		network_data = nothing, optimizer = GLPK.Optimizer, tolerance = 1e-7)
 	schedules=sol isa ClusterSchedule ? [sol] : collect(sol)
 	units=collect(data)
@@ -373,6 +424,18 @@ function solve_unit_disaggregation(sol, assigned, data, bus = nothing, line = no
 		reserve = a.r, line_flow = a.flow, assignment = Dict(p.id=>id for (p, id) ∈ pairs), feedback = fb)
 end
 
+function solve_unit_disaggregation(args...; kwargs...)
+	start_ns=time_ns()
+	try
+		result=_solve_unit_disaggregation_impl(args...; kwargs...)
+		_record_disaggregation_call!(:fast, result.feasible, (time_ns()-start_ns)/1e9)
+		return result
+	catch err
+		_record_disaggregation_call!(:fast, false, (time_ns()-start_ns)/1e9)
+		rethrow(err)
+	end
+end
+
 """
 精确的簇内解群证书。
 
@@ -380,7 +443,7 @@ end
 哪些物理机组承担。它不会重新优化系统层面的机组组合，因此不同于单机 PCM
 回退；其作用是消除固定贪心路径在停机顺序和爬坡分配上的假不可行。
 """
-function solve_exact_unit_disaggregation(solutions, data;
+function _solve_exact_unit_disaggregation_impl(solutions, data;
 		network_data, optimizer = GLPK.Optimizer, tolerance = 1e-7, diagnose_counts::Bool = true)
 	schedules=solutions isa ClusterSchedule ? [solutions] : collect(solutions)
 	units=collect(data)
@@ -584,6 +647,18 @@ function solve_exact_unit_disaggregation(solutions, data;
 			dispatch_deviation = deviations,
 			message = isempty(deviations) ? "exact cluster-internal disaggregation feasible" :
 					  "exact cluster-internal disaggregation feasible after continuous redispatch"))
+end
+
+function solve_exact_unit_disaggregation(args...; kwargs...)
+	start_ns=time_ns()
+	try
+		result=_solve_exact_unit_disaggregation_impl(args...; kwargs...)
+		_record_disaggregation_call!(:exact, result.feasible, (time_ns()-start_ns)/1e9)
+		return result
+	catch err
+		_record_disaggregation_call!(:exact, false, (time_ns()-start_ns)/1e9)
+		rethrow(err)
+	end
 end
 
 function validate_disaggregation(r, schedules, units; tolerance = 1e-7)
