@@ -250,7 +250,7 @@ println("Benders Upper Bound: ", res_benders.upper_bound)
 Generates recourse constraints and dispatch columns dynamically based on identifying worst-case scenarios. CCG is particularly suited for robust optimization and Distributionally Robust Optimization (DRO):
 
 ```julia
-include("tools/ccg/solver.jl")
+using ModuleUnitCommitmentToolkit
 
 # Solve stochastic UC using Column-and-Constraint Generation. The solver
 # accepts input-selection keywords; it does not take the `load_uc_data` result

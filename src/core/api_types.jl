@@ -29,24 +29,10 @@ end
 UCProblemData(data::UCProblemData) = data
 
 function UCProblemData(data::NamedTuple)
-    return UCProblemData(
-        data.config_param,
-        data.units,
-        data.lines,
-        data.loads,
-        hasproperty(data, :storages) ? data.storages : data.psses,
-        data.winds,
-        data.data_centers,
-        Int64(data.NB),
-        Int64(data.NG),
-        Int64(data.NL),
-        Int64(data.ND),
-        Int64(data.NT),
-        Int64(data.NC),
-        Int64(data.ND2),
-        Int64(data.NW),
-        Int64(data.NS),
-    )
+    return UCProblemData(data.config_param, data.units, data.lines, data.loads,
+        hasproperty(data, :storages) ? data.storages : data.psses, data.winds,
+        data.data_centers, Int64(data.NB), Int64(data.NG), Int64(data.NL), Int64(data.ND),
+        Int64(data.NT), Int64(data.NC), Int64(data.ND2), Int64(data.NW), Int64(data.NS))
 end
 
 function Base.getproperty(data::UCProblemData, name::Symbol)
@@ -82,16 +68,13 @@ struct PCMAlgorithm <: AbstractUCAlgorithm
     performance_mode::Symbol
 end
 function PCMAlgorithm(;
-    method::Symbol = :standard,
-    profile::Symbol = :baseline,
-    intervals::Union{Nothing, Int} = nothing,
-    window_hours::Union{Nothing, Int} = nothing,
-    performance_mode::Symbol = :fast,
-)
+        method::Symbol = :standard, profile::Symbol = :baseline, intervals::Union{Nothing, Int} = nothing,
+        window_hours::Union{Nothing, Int} = nothing, performance_mode::Symbol = :fast)
     canon = if isdefined(@__MODULE__, :pcm_method_spec)
         pcm_method_spec(method)[1]
     else
-        method in (:standard, :clustered, :clustered_pcm, :adaptive_overlap, :clustered_overlap, :clustered_adaptive_overlap, :benchmark, :integrated) ||
+        method in (:standard, :clustered, :clustered_pcm, :adaptive_overlap,
+            :clustered_overlap, :clustered_adaptive_overlap, :benchmark, :integrated) ||
             throw(ArgumentError("Unsupported PCM method: $(method)"))
         method
     end
@@ -122,23 +105,11 @@ struct UCInputSpec
     data_file::Union{Nothing, String}
 
     function UCInputSpec(
-        source::Symbol,
-        scenario_limit::Int64,
-        sys::Any,
-        case_name::Union{Nothing, String},
-        case_category::Any,
-        case_dir::String,
-        data_center_buses::Vector{Int},
-        data_center_pmax::Vector{Float64},
-        frequency_parameters::Any,
-        data_centers::Any,
-        horizon::Int64,
-        data_file::Union{Nothing, String} = nothing,
-    )
-        return new(
-            source, scenario_limit, sys, case_name, case_category, case_dir,
-            data_center_buses, data_center_pmax, frequency_parameters, data_centers, horizon, data_file,
-        )
+            source::Symbol, scenario_limit::Int64, sys::Any, case_name::Union{Nothing, String}, case_category::Any,
+            case_dir::String, data_center_buses::Vector{Int}, data_center_pmax::Vector{Float64},
+            frequency_parameters::Any, data_centers::Any, horizon::Int64, data_file::Union{Nothing, String} = nothing)
+        return new(source, scenario_limit, sys, case_name, case_category, case_dir, data_center_buses,
+            data_center_pmax, frequency_parameters, data_centers, horizon, data_file)
     end
 end
 
@@ -152,14 +123,8 @@ struct UCSolveRequest
     solver_options::Any
 
     function UCSolveRequest(
-        algorithm::Symbol,
-        input::UCInputSpec,
-        calibration::Any,
-        output_dir::Union{Nothing, String},
-        verbosity::Symbol,
-        optimizer::Any = nothing,
-        solver_options::Any = nothing,
-    )
+            algorithm::Symbol, input::UCInputSpec, calibration::Any, output_dir::Union{Nothing, String},
+            verbosity::Symbol, optimizer::Any = nothing, solver_options::Any = nothing)
         return new(algorithm, input, calibration, output_dir, verbosity, optimizer, solver_options)
     end
 end
@@ -186,7 +151,8 @@ function _extract_uc_result_summary(details::NamedTuple, wall_runtime::Union{Not
         _optional_float(details.upper_bound)
     elseif hasproperty(details, :total_cost)
         _optional_float(details.total_cost)
-    elseif hasproperty(details, :cost_summary) && details.cost_summary !== nothing &&
+    elseif hasproperty(details, :cost_summary) &&
+           details.cost_summary !== nothing &&
            hasproperty(details.cost_summary, :total_cost)
         _optional_float(details.cost_summary.total_cost)
     else
@@ -228,38 +194,14 @@ struct UCSolveResult{T <: NamedTuple}
     details::T
 end
 
-function UCSolveResult(
-    algorithm::Symbol,
-    input::Symbol,
-    output_dir::String,
-    details::T;
-    runtime_seconds::Union{Nothing, Real} = nothing,
-) where {T <: NamedTuple}
+function UCSolveResult(algorithm::Symbol, input::Symbol, output_dir::String, details::T;
+        runtime_seconds::Union{Nothing, Real} = nothing) where {T <: NamedTuple}
     status, objective, lower_bound, gap, rt = _extract_uc_result_summary(details, runtime_seconds)
-    return UCSolveResult{T}(
-        algorithm,
-        input,
-        output_dir,
-        status,
-        objective,
-        lower_bound,
-        gap,
-        rt,
-        details,
-    )
+    return UCSolveResult{T}(algorithm, input, output_dir, status, objective, lower_bound, gap, rt, details)
 end
 
 const _UC_RESULT_CORE_FIELDS = (
-    :algorithm,
-    :input,
-    :output_dir,
-    :status,
-    :objective,
-    :lower_bound,
-    :gap,
-    :runtime_seconds,
-    :details,
-)
+    :algorithm, :input, :output_dir, :status, :objective, :lower_bound, :gap, :runtime_seconds, :details)
 
 function Base.getproperty(result::UCSolveResult, name::Symbol)
     name in _UC_RESULT_CORE_FIELDS && return getfield(result, name)
@@ -315,17 +257,9 @@ function UCScheduleResult(raw::AbstractDict{String})
         NaN
     end
     return UCScheduleResult(
-        _as_schedule_matrix(raw_dict, "x₀"),
-        _as_schedule_matrix(raw_dict, "u₀"),
-        _as_schedule_matrix(raw_dict, "v₀"),
-        _as_schedule_matrix(raw_dict, "p₀"),
-        _as_schedule_matrix(raw_dict, "pᵨ"),
-        _as_schedule_matrix(raw_dict, "pᵩ"),
-        _as_schedule_matrix(raw_dict, "seq_sr⁺"),
-        _as_schedule_matrix(raw_dict, "seq_sr⁻"),
-        total_cost,
-        raw_dict,
-    )
+        _as_schedule_matrix(raw_dict, "x₀"), _as_schedule_matrix(raw_dict, "u₀"), _as_schedule_matrix(raw_dict, "v₀"),
+        _as_schedule_matrix(raw_dict, "p₀"), _as_schedule_matrix(raw_dict, "pᵨ"), _as_schedule_matrix(raw_dict, "pᵩ"),
+        _as_schedule_matrix(raw_dict, "seq_sr⁺"), _as_schedule_matrix(raw_dict, "seq_sr⁻"), total_cost, raw_dict)
 end
 
 Base.getindex(r::UCScheduleResult, key::AbstractString) = r.raw[String(key)]
@@ -364,17 +298,11 @@ struct BendersSetup
     jensen_groups::Any
 
     function BendersSetup(
-        master_model, sub_model, master_struct, sub_struct, batch_subproblems,
-        config_param, units, lines, loads, winds, psses,
-        NB, NG, NL, ND, NS, NT, NC, ND2, data_centers, data,
-        jensen_groups = nothing,
-    )
-        return new(
-            master_model, sub_model, master_struct, sub_struct, batch_subproblems,
-            config_param, units, lines, loads, winds, psses,
-            Int64(NB), Int64(NG), Int64(NL), Int64(ND), Int64(NS), Int64(NT), Int64(NC), Int64(ND2),
-            data_centers, data, jensen_groups,
-        )
+            master_model, sub_model, master_struct, sub_struct, batch_subproblems, config_param, units, lines,
+            loads, winds, psses, NB, NG, NL, ND, NS, NT, NC, ND2, data_centers, data, jensen_groups = nothing)
+        return new(master_model, sub_model, master_struct, sub_struct, batch_subproblems, config_param,
+            units, lines, loads, winds, psses, Int64(NB), Int64(NG), Int64(NL), Int64(ND),
+            Int64(NS), Int64(NT), Int64(NC), Int64(ND2), data_centers, data, jensen_groups)
     end
 end
 
@@ -384,27 +312,8 @@ function Base.getproperty(setup::BendersSetup, name::Symbol)
 end
 
 const _BENDERS_LEGACY_FIELDS = (
-    :master_model,
-    :sub_model,
-    :master_struct,
-    :sub_struct,
-    :batch_subproblems,
-    :config_param,
-    :units,
-    :lines,
-    :loads,
-    :winds,
-    :psses,
-    :NB,
-    :NG,
-    :NL,
-    :ND,
-    :NS,
-    :NT,
-    :NC,
-    :ND2,
-    :data_centers,
-)
+    :master_model, :sub_model, :master_struct, :sub_struct, :batch_subproblems, :config_param,
+    :units, :lines, :loads, :winds, :psses, :NB, :NG, :NL, :ND, :NS, :NT, :NC, :ND2, :data_centers)
 
 function Base.iterate(setup::BendersSetup, state::Int = 1)
     state > length(_BENDERS_LEGACY_FIELDS) && return nothing

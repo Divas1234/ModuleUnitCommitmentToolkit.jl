@@ -1,6 +1,7 @@
 using PlotlyJS, LaTeXStrings
 
-function plotcasestudies(p₀, pᵨ, pᵩ, seq_sr⁺, seq_sr⁻, su_cost, sd_cost, prod_cost, cost_sr⁺, cost_sr⁻, NT, NG, ND, NW, NC; winds = nothing)
+function plotcasestudies(p₀, pᵨ, pᵩ, seq_sr⁺, seq_sr⁻, su_cost, sd_cost, prod_cost,
+        cost_sr⁺, cost_sr⁻, NT, NG, ND, NW, NC; winds = nothing)
 
     # Powerbalance fig
     fig1 = area1(p₀, pᵨ, pᵩ, NT, NG, ND, NW, NC; winds = winds)
@@ -12,10 +13,8 @@ function plotcasestudies(p₀, pᵨ, pᵩ, seq_sr⁺, seq_sr⁻, su_cost, sd_cos
     fig3 = line1(seq_sr⁺, seq_sr⁻, NT, NC)
     fig4 = line2(seq_sr⁺, seq_sr⁻, NT, NC)
 
-    return [
-        fig1 fig2
-        fig3 fig4
-    ]
+    return [fig1 fig2
+            fig3 fig4]
 end
 
 function area1(p₀, pᵨ, pᵩ, NT, NG, ND, NW, NC; winds = nothing)

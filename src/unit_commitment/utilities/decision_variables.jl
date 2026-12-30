@@ -58,23 +58,10 @@ function define_decision_variables!(scuc::Model, NT, NG, ND, NC, ND2, NS, NW, co
 end
 
 const _UC_VARIABLE_ALIASES = Dict{Symbol, Symbol}(
-    :commitment => :x,
-    :startup => :u,
-    :shutdown => :v,
-    :p_gen => :pg₀,
-    :p_seg => :pgₖ,
-    :cost_startup => :su₀,
-    :cost_shutdown => :sd₀,
-    :reserve_up => :sr⁺,
-    :reserve_down => :sr⁻,
-    :load_curtail => :Δpd,
-    :wind_curtail => :Δpw,
-    :bess_charge_bin => :κ⁺,
-    :bess_discharge_bin => :κ⁻,
-    :bess_charge => :pc⁺,
-    :bess_discharge => :pc⁻,
-    :bess_soc => :qc,
-)
+    :commitment => :x, :startup => :u, :shutdown => :v, :p_gen => :pg₀, :p_seg => :pgₖ,
+    :cost_startup => :su₀, :cost_shutdown => :sd₀, :reserve_up => :sr⁺, :reserve_down => :sr⁻,
+    :load_curtail => :Δpd, :wind_curtail => :Δpw, :bess_charge_bin => :κ⁺,
+    :bess_discharge_bin => :κ⁻, :bess_charge => :pc⁺, :bess_discharge => :pc⁻, :bess_soc => :qc)
 
 """
     uc_variable(model::Model, name::Symbol)

@@ -10,7 +10,7 @@ using Dates
 
 const PROJECT_ROOT = dirname(dirname(dirname(@__DIR__)))
 
-env_bool(name, default=false) = lowercase(strip(get(ENV, name, string(default)))) in ("1", "true", "yes", "on")
+env_bool(name, default = false) = lowercase(strip(get(ENV, name, string(default)))) in ("1", "true", "yes", "on")
 env_list(name, default) = filter(!isempty, strip.(split(get(ENV, name, default), ',')))
 
 function load_config()
@@ -18,11 +18,11 @@ function load_config()
     window_hours = parse(Int, get(ENV, "PCM_WINDOW_HOURS", "24"))
     stamp = Dates.format(now(), "yyyymmdd_HHMMSS")
     profile_names = env_list("PCM_BENCHMARK_PROFILES", "baseline,smooth,extreme_ramp")
-    return (;
-        project_root = PROJECT_ROOT,
+    return (; project_root = PROJECT_ROOT,
         julia_project = abspath(get(ENV, "PCM_JULIA_PROJECT", PROJECT_ROOT)),
         input_file = abspath(get(ENV, "PCM_INPUT_XLSX", joinpath(PROJECT_ROOT, "data", "data_118_clustered_pcm.xlsx"))),
-        output_root = abspath(get(ENV, "PCM_SUITE_OUTPUT", joinpath(PROJECT_ROOT, "output", "pcm_com4_loadall_h$(intervals * window_hours)_$stamp"))),
+        output_root = abspath(get(ENV, "PCM_SUITE_OUTPUT",
+            joinpath(PROJECT_ROOT, "output", "pcm_com4_loadall_h$(intervals * window_hours)_$stamp")),),
         profiles = profile_names,
         methods = env_list("PCM_BENCHMARK_METHODS", "standard,clustered_pcm,adaptive_overlap,clustered_adaptive_overlap"),
         runs = parse(Int, get(ENV, "PCM_BENCHMARK_RUNS", "1")),
@@ -33,8 +33,7 @@ function load_config()
         overlap_mode = get(ENV, "PCM_OVERLAP_MODE", "ml_prediction"),
         solver = get(ENV, "PCM_SOLVER", "gurobi"),
         export_results = env_bool("PCM_EXPORT_RESULT_CATALOG", true),
-        resume = env_bool("PCM_BENCHMARK_RESUME", true),
-    )
+        resume = env_bool("PCM_BENCHMARK_RESUME", true))
 end
 
 """
@@ -46,7 +45,7 @@ function print_config(c)
         println("  ", key, " = ", getproperty(c, key))
     end
     println("  固定窗 PCM 求解策略 = 由 method 入口显式注入")
-    println("  PCM_OVERLAP_MODE = ml_prediction（交叠窗方法强制使用 ML）")
+    return println("  PCM_OVERLAP_MODE = ml_prediction（交叠窗方法强制使用 ML）")
 end
 
 end

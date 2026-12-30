@@ -79,13 +79,11 @@ sys = build_system_from_powersystems(case_name; case_category = PSITestSystems)
 # To prevent division-by-zero errors in nadir fitting, we set their droop R to 1.0.
 # Note: Brighton and Sundance do not participate in frequency control. Their droop R is set
 # to 1.0 to prevent division-by-zero errors during nadir fitting.
-frequency_params = Dict(
-    "Solitude" => (H = 7.0, D = 0.061, K = 0.9, F = 0.15, T = 8.0, R = 0.06),
+frequency_params = Dict("Solitude" => (H = 7.0, D = 0.061, K = 0.9, F = 0.15, T = 8.0, R = 0.06),
     "Park City" => (H = 5.5, D = 0.121, K = 0.95, F = 0.35, T = 7.0, R = 0.06),
     "Alta" => (H = 3.5, D = 0.181, K = 0.98, F = 0.25, T = 9.0, R = 0.06),
     "Brighton" => (H = 5.0, D = 0.0, K = 0.0, F = 0.0, T = 0.0, R = 1.0),
-    "Sundance" => (H = 5.0, D = 0.0, K = 0.0, F = 0.0, T = 0.0, R = 1.0),
-)
+    "Sundance" => (H = 5.0, D = 0.0, K = 0.0, F = 0.0, T = 0.0, R = 1.0))
 
 # ------------------------------------------------------------------------------
 # 4. Configure Data Centers to Mount
@@ -101,9 +99,10 @@ frequency_params = Dict(
 # We mount data centers on Bus 3 (0.5 MW max) and Bus 4 (0.3 MW max).
 # Mount data centers on Bus 3 (0.5 MW maximum) and Bus 4 (0.3 MW maximum).
 data_centers = [
-    (bus = 3, p_max = 0.5, p_min = 0.0, idle_power = 0.0, server_energy = 0.0, lambda = 0.0, mu = 1.0, workload = fill(0.0, 24)),
-    (bus = 4, p_max = 0.3, p_min = 0.0, idle_power = 0.0, server_energy = 0.0, lambda = 0.0, mu = 1.0, workload = fill(0.0, 24)),
-]
+    (bus = 3, p_max = 0.5, p_min = 0.0, idle_power = 0.0,
+        server_energy = 0.0, lambda = 0.0, mu = 1.0, workload = fill(0.0, 24)),
+    (bus = 4, p_max = 0.3, p_min = 0.0, idle_power = 0.0,
+        server_energy = 0.0, lambda = 0.0, mu = 1.0, workload = fill(0.0, 24))]
 
 # ------------------------------------------------------------------------------
 # 5. Comparative Execution of Algorithms
@@ -128,14 +127,8 @@ withenv("MODEL_CONSIDER_BESS" => "0", "MODEL_CONSIDER_FREQUENCY_CONTROL" => "0",
     println("\n=======================================================")
     println("[Method A] Solving via Extensive-Form (Direct Solve)...")
     println("=======================================================")
-    res_extensive = solve_benchmark_uc_powersystems(
-        sys,
-        ""; # Empty case_dir because the System object is loaded directly.
-        scenario_limit = 3,
-        frequency_parameters = frequency_params,
-        data_centers = data_centers,
-        horizon = 24,
-    )
+    res_extensive = solve_benchmark_uc_powersystems(sys, ""; # Empty case_dir because the System object is loaded directly.
+        scenario_limit = 3, frequency_parameters = frequency_params, data_centers = data_centers, horizon = 24)
     val_extensive = res_extensive.upper_bound
     println("→ Extensive Form Objective: $val_extensive")
 
@@ -148,14 +141,8 @@ withenv("MODEL_CONSIDER_BESS" => "0", "MODEL_CONSIDER_FREQUENCY_CONTROL" => "0",
     println("=======================================================")
     # 1. Initialize Benders Master and Subproblems algebraically.
     # 1. Initialize the Benders master and subproblems algebraically.
-    setup = main(;
-        scenario_limit = 3,
-        use_powersystems = true,
-        sys = sys,
-        frequency_parameters = frequency_params,
-        data_centers = data_centers,
-        horizon = 24,
-    )
+    setup = main(; scenario_limit = 3, use_powersystems = true, sys = sys,
+        frequency_parameters = frequency_params, data_centers = data_centers, horizon = 24)
     scuc_masterproblem, scuc_subproblem = setup.master_model, setup.sub_model
     master_model_struct = setup.master_struct
     batch_sub_model_struct_dic = setup.batch_subproblems
@@ -166,8 +153,7 @@ withenv("MODEL_CONSIDER_BESS" => "0", "MODEL_CONSIDER_FREQUENCY_CONTROL" => "0",
     # 2. Execute the iterative Benders decomposition.
     res_benders = multiple_benders_decomposition_scuc(
         scuc_masterproblem, scuc_subproblem, master_model_struct, batch_sub_model_struct_dic,
-        winds, config_param, NG, NT, length(winds.index), ND, NL,
-    )
+        winds, config_param, NG, NT, length(winds.index), ND, NL)
     val_benders = res_benders.upper_bound
     println("→ Benders Upper Bound: $val_benders")
 
@@ -180,14 +166,8 @@ withenv("MODEL_CONSIDER_BESS" => "0", "MODEL_CONSIDER_FREQUENCY_CONTROL" => "0",
     println("=======================================================")
     # Execute Column-and-Constraint Generation (CCG) solver directly using keyword arguments.
     # Execute the CCG solver directly with keyword arguments.
-    res_ccg = solve_ccg_unit_commitment(;
-        scenario_limit = 3,
-        use_powersystems = true,
-        sys = sys,
-        frequency_parameters = frequency_params,
-        data_centers = data_centers,
-        horizon = 24,
-    )
+    res_ccg = solve_ccg_unit_commitment(; scenario_limit = 3, use_powersystems = true, sys = sys,
+        frequency_parameters = frequency_params, data_centers = data_centers, horizon = 24)
     val_ccg = res_ccg.upper_bound
     println("→ CCG Upper Bound: $val_ccg")
 

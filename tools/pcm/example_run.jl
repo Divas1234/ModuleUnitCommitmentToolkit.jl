@@ -33,21 +33,15 @@ using ModuleUnitCommitmentToolkit
 # 可选值: :standard | :adaptive_overlap | :clustered | :clustered_overlap
 #         :benchmark | :compare_fixed | :compare_all | :interactive
 # =========================================================================
-const SELECTED_METHOD       = :standard
-const SELECTED_INTERVALS    = 2            # 滚动窗口段数
+const SELECTED_METHOD = :standard
+const SELECTED_INTERVALS = 2            # 滚动窗口段数
 const SELECTED_WINDOW_HOURS = 24           # 单窗口时长 (h)
 const SELECTED_LOAD_PROFILE = "baseline"   # "baseline" | "smooth" | "extreme_ramp"
-const SELECTED_PERF_MODE    = "fast"       # "fast" | "balanced"
+const SELECTED_PERF_MODE = "fast"       # "fast" | "balanced"
 
 const _MENU_CHOICES = Dict{String, Symbol}(
-    "1" => :standard,
-    "2" => :adaptive_overlap,
-    "3" => :clustered,
-    "4" => :clustered_overlap,
-    "5" => :benchmark,
-    "6" => :compare_all,
-    "7" => :compare_fixed,
-)
+    "1" => :standard, "2" => :adaptive_overlap, "3" => :clustered, "4" => :clustered_overlap,
+    "5" => :benchmark, "6" => :compare_all, "7" => :compare_fixed)
 
 function _prompt_pcm_method()
     println("\n" * "="^72)
@@ -68,40 +62,34 @@ function _prompt_pcm_method()
     return get(_MENU_CHOICES, line, Symbol(lowercase(line)))
 end
 
-function main(args = ARGS;
-    method::Symbol = SELECTED_METHOD,
-    intervals::Int = SELECTED_INTERVALS,
-    window_hours::Int = SELECTED_WINDOW_HOURS,
-    load_profile::String = SELECTED_LOAD_PROFILE,
-    performance_mode::String = SELECTED_PERF_MODE,
-)
+function main(args = ARGS; method::Symbol = SELECTED_METHOD, intervals::Int = SELECTED_INTERVALS,
+        window_hours::Int = SELECTED_WINDOW_HOURS, load_profile::String = SELECTED_LOAD_PROFILE,
+        performance_mode::String = SELECTED_PERF_MODE)
     chosen = method
     interactive = (chosen === :interactive)
 
     for arg in args
         if arg in ("-h", "--help")
-            println(
-                """
-                Usage:
-                  julia --project=. tools/pcm/example_run.jl [METHOD|1-7] [OPTIONS]
+            println("""
+                    Usage:
+                      julia --project=. tools/pcm/example_run.jl [METHOD|1-7] [OPTIONS]
 
-                Methods (2x2 PCM Matrix + Benchmark):
-                  1 | standard               Single-Unit + Fixed Horizon (no cluster, no overlap)
-                  2 | adaptive_overlap       Single-Unit + Adaptive Overlap
-                  3 | clustered              Clustered   + Fixed Horizon
-                  4 | clustered_overlap      Clustered   + Adaptive Overlap
-                  5 | benchmark              Full-Horizon Integrated UC Reference
-                  6 | --compare-all          Run all 4 PCM methods vs Full-Horizon Benchmark
-                  7 | --compare-fixed        Run Fixed-Horizon (standard + clustered) vs Benchmark
+                    Methods (2x2 PCM Matrix + Benchmark):
+                      1 | standard               Single-Unit + Fixed Horizon (no cluster, no overlap)
+                      2 | adaptive_overlap       Single-Unit + Adaptive Overlap
+                      3 | clustered              Clustered   + Fixed Horizon
+                      4 | clustered_overlap      Clustered   + Adaptive Overlap
+                      5 | benchmark              Full-Horizon Integrated UC Reference
+                      6 | --compare-all          Run all 4 PCM methods vs Full-Horizon Benchmark
+                      7 | --compare-fixed        Run Fixed-Horizon (standard + clustered) vs Benchmark
 
-                Options:
-                  -i, --interactive          Interactive menu to pick a PCM method
-                  --intervals=N              Number of rolling intervals (default: $(SELECTED_INTERVALS))
-                  --window=H                 Window hours per interval (default: $(SELECTED_WINDOW_HOURS))
-                  --profile=NAME             Load profile: baseline, smooth, extreme_ramp
-                  --performance=MODE         fast or balanced
-                """,
-            )
+                    Options:
+                      -i, --interactive          Interactive menu to pick a PCM method
+                      --intervals=N              Number of rolling intervals (default: $(SELECTED_INTERVALS))
+                      --window=H                 Window hours per interval (default: $(SELECTED_WINDOW_HOURS))
+                      --profile=NAME             Load profile: baseline, smooth, extreme_ramp
+                      --performance=MODE         fast or balanced
+                    """)
             return nothing
         elseif arg in ("-i", "--interactive")
             interactive = true
@@ -131,12 +119,7 @@ function main(args = ARGS;
         chosen = _prompt_pcm_method()
     end
 
-    cfg = PCMConfig(
-        window_hours = window_hours,
-        intervals = intervals,
-        load_profile = load_profile,
-        performance_mode = performance_mode,
-    )
+    cfg = PCMConfig(window_hours = window_hours, intervals = intervals, load_profile = load_profile, performance_mode = performance_mode)
 
     out_dir = joinpath(normpath(joinpath(@__DIR__, "..", "..")), "output", "pcm_comparison")
     if chosen === :compare_all
@@ -148,7 +131,7 @@ function main(args = ARGS;
         println("\n" * "="^72)
         println("PCM Run Summary :: $(res.method)")
         println("  Formulation : $(res.formulation) | Overlap : $(res.overlap)")
-        println("  Horizon     : $(res.intervals) x $(res.window_hours)h = $(res.total_hours)h (profile=$(cfg.load_profile))")
+        println("  Horizon     : $(res.intervals) x $(res.window_hours)h = $(res.total_hours)h (profile=$(cfg.load_profile))",)
         println("  Status      : $(res.status)")
         println("  Total Cost  : $(round(res.total_cost; digits=4))")
         println("  Runtime     : $(round(res.runtime_seconds; digits=3)) s")

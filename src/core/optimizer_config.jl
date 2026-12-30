@@ -48,11 +48,7 @@ end
 Construct an immutable `SolverOptions` snapshot once at entry from environment variables
 (`\$(prefix)_MIP_GAP`, `\$(prefix)_SOLVER_THREADS`, `\$(prefix)_SOLVER_TIME_LIMIT_SECONDS`).
 """
-function solver_options_from_env(;
-    prefix::AbstractString = "UC",
-    optimizer = nothing,
-    silent::Bool = false,
-)
+function solver_options_from_env(; prefix::AbstractString = "UC", optimizer = nothing, silent::Bool = false)
     _parse_opt(T, key) = begin
         raw = strip(get(ENV, key, ""))
         isempty(raw) ? nothing : tryparse(T, raw)
@@ -61,12 +57,7 @@ function solver_options_from_env(;
     threads = _parse_opt(Int, "$(prefix)_SOLVER_THREADS")
     time_limit = _parse_opt(Float64, "$(prefix)_SOLVER_TIME_LIMIT_SECONDS")
     return SolverOptions(
-        optimizer = optimizer,
-        mip_gap = mip_gap,
-        threads = threads,
-        time_limit = time_limit,
-        silent = silent,
-    )
+        optimizer = optimizer, mip_gap = mip_gap, threads = threads, time_limit = time_limit, silent = silent)
 end
 
 """
@@ -91,11 +82,7 @@ function default_uc_optimizer()
     if isdefined(@__MODULE__, :Gurobi)
         return getfield(@__MODULE__, :Gurobi).Optimizer
     end
-    throw(
-        ArgumentError(
-            "No optimizer configured. Pass `optimizer = ...` to `solve_uc` or call `set_default_uc_optimizer!(optimizer)`.",
-        ),
-    )
+    return throw(ArgumentError("No optimizer configured. Pass `optimizer = ...` to `solve_uc` or call `set_default_uc_optimizer!(optimizer)`.",),)
 end
 
 """
@@ -153,14 +140,9 @@ function _uc_set_moi_attribute!(model::Model, attr, value)
     end
 end
 
-function apply_solver_options!(
-    model::Model,
-    options::Union{Nothing, SolverOptions};
-    default_mip_gap::Union{Nothing, Real} = nothing,
-    default_threads::Union{Nothing, Integer} = nothing,
-    default_time_limit::Union{Nothing, Real} = nothing,
-    default_silent::Bool = false,
-)
+function apply_solver_options!(model::Model, options::Union{Nothing, SolverOptions};
+        default_mip_gap::Union{Nothing, Real} = nothing, default_threads::Union{Nothing, Integer} = nothing,
+        default_time_limit::Union{Nothing, Real} = nothing, default_silent::Bool = false)
     is_silent = options === nothing ? default_silent : (options.silent || default_silent)
     is_silent && set_silent(model)
 
@@ -200,12 +182,7 @@ const _UNSET_SOLVER_OPTIONS = :_unset_solver_options
 Construct a JuMP `Model` using the active UC optimizer factory and optional `SolverOptions`,
 applying backend-safe solver attributes (`MIPGap`, `Threads`, `TimeLimit`).
 """
-function build_uc_model(;
-    options = _UNSET_SOLVER_OPTIONS,
-    optimizer = nothing,
-    silent::Union{Nothing, Bool} = nothing,
-    attributes = (),
-)
+function build_uc_model(; options = _UNSET_SOLVER_OPTIONS, optimizer = nothing, silent::Union{Nothing, Bool} = nothing, attributes = ())
     explicit_options = options !== _UNSET_SOLVER_OPTIONS
     resolved_options::Union{Nothing, SolverOptions} = explicit_options ? options : current_solver_options()
     resolved_opt = if optimizer !== nothing
@@ -216,11 +193,7 @@ function build_uc_model(;
         default_uc_optimizer()
     end
     model = Model(resolved_opt)
-    apply_solver_options!(
-        model,
-        resolved_options;
-        default_silent = silent === nothing ? false : silent,
-    )
+    apply_solver_options!(model, resolved_options; default_silent = silent === nothing ? false : silent)
     if silent === false && resolved_options !== nothing && resolved_options.silent
         unset_silent(model)
     end
@@ -259,5 +232,5 @@ function uc_require_feasible_solution!(model::Model; context::AbstractString = "
     status = termination_status(model)
     uc_has_feasible_solution(model) && return status
     pstatus = primal_status(model)
-    error("$(context) did not find a feasible solution (termination_status=$(status), primal_status=$(pstatus)).")
+    return error("$(context) did not find a feasible solution (termination_status=$(status), primal_status=$(pstatus)).",)
 end

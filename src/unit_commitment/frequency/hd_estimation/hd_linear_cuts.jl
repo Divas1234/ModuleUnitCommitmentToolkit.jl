@@ -44,11 +44,7 @@ Construct conservative piecewise-linear lower and upper boundary cut sets from
 - Upper envelope: `H_sync - beta_upper[m] * D_sync <= alpha_upper[m]` (tracks the
   concave upper inertia boundary `H_upper(D)` without exceeding it).
 """
-function build_hd_linear_cuts(
-    res::HDFrequencyRegionResult;
-    max_cuts::Int = 6,
-    safety_margin::Float64 = 1.0e-6,
-)
+function build_hd_linear_cuts(res::HDFrequencyRegionResult; max_cuts::Int = 6, safety_margin::Float64 = 1.0e-6)
     max_cuts >= 1 || throw(ArgumentError("max_cuts must be >= 1; got $(max_cuts)"))
 
     H_floor = res.rocof_min_inertia_sync
@@ -58,7 +54,8 @@ function build_hd_linear_cuts(
 
     if isempty(res.feasible_indices)
         @warn "H-D frequency security region has no feasible (H, D) points; nadir linear cuts cannot be generated."
-        return HDLinearCutSet(H_floor, H_ceil, res.min_damping_demand, D_ceil, Float64[], Float64[], Float64[], Float64[], Float64[], Float64[], 0.0, Inf)
+        return HDLinearCutSet(H_floor, H_ceil, res.min_damping_demand, D_ceil, Float64[],
+            Float64[], Float64[], Float64[], Float64[], Float64[], 0.0, Inf)
     end
 
     d_pts = res.damping_grid[res.feasible_indices]
@@ -148,7 +145,8 @@ function build_hd_linear_cuts(
         end
     end
 
-    return HDLinearCutSet(H_floor, H_ceil, D_floor, D_ceil, alpha, beta, alpha_upper, beta_upper, sup_d, sup_h, max_cons, max_viol)
+    return HDLinearCutSet(
+        H_floor, H_ceil, D_floor, D_ceil, alpha, beta, alpha_upper, beta_upper, sup_d, sup_h, max_cons, max_viol)
 end
 
 """
@@ -162,10 +160,5 @@ function hd_cuts_dataframe(cuts::HDLinearCutSet)
     ids = vcat(collect(1:length(cuts.alpha)), collect(1:length(cuts.alpha_upper)))
     alphas = vcat(cuts.alpha, cuts.alpha_upper)
     betas = vcat(cuts.beta, cuts.beta_upper)
-    return DataFrame(
-        bound = bounds,
-        cut_id = ids,
-        alpha = round.(alphas; digits = 5),
-        beta = round.(betas; digits = 5),
-    )
+    return DataFrame(bound = bounds, cut_id = ids, alpha = round.(alphas; digits = 5), beta = round.(betas; digits = 5))
 end

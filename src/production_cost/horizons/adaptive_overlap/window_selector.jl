@@ -2,7 +2,7 @@
 # 根据边界误差、净负荷爬坡和预测损失确定交叠时长。
 
 function adaptive_overlap_verbose()
-    lowercase(get(ENV, "PCM_OVERLAP_VERBOSE", "1")) in ("1", "true", "yes", "on")
+    return lowercase(get(ENV, "PCM_OVERLAP_VERBOSE", "1")) in ("1", "true", "yes", "on")
 end
 
 """
@@ -16,8 +16,9 @@ Quantitatively determine steady-state overlap window size steady_state_overlap_h
 the predicted solving accuracy loss under specific load level and startup/shutdown plans.
 """
 function compute_steady_state_overlap_mapping(
-        loads::load, winds::wind, units::unit, start_time::Int64, exec_NT::Int64, epsilon::Float64, min_overlap::Int64, max_overlap::Int64,
-        x_0_curr::Vector{Float64}, mode::String = "regression", trained_models = nothing, x_ref_curr::Union{Nothing, Vector{Float64}} = nothing)
+        loads::load, winds::wind, units::unit, start_time::Int64, exec_NT::Int64, epsilon::Float64,
+        min_overlap::Int64, max_overlap::Int64, x_0_curr::Vector{Float64}, mode::String = "regression",
+        trained_models = nothing, x_ref_curr::Union{Nothing, Vector{Float64}} = nothing)
     # Estimate system characteristics
     total_time_avail = min(size(loads.load_curve, 2), size(winds.scenarios_curve, 2))
     end_horizon = min(total_time_avail, start_time + exec_NT + max_overlap - 1)
@@ -38,7 +39,7 @@ function compute_steady_state_overlap_mapping(
     total_load_lookahead = sum(loads.load_curve[:, start_time:end_horizon]; dims = 1)[1, :]
     total_wind_cap = sum(winds.p_max)
     net_load_lookahead = zeros(length(total_load_lookahead))
-    for t ∈ eachindex(total_load_lookahead)
+    for t in eachindex(total_load_lookahead)
         scen_curves = winds.scenarios_curve[:, min(total_time_avail, start_time + t - 1)]
         avg_wind_factor = mean(scen_curves)
         net_load_lookahead[t] = total_load_lookahead[t] - total_wind_cap * avg_wind_factor
@@ -48,23 +49,29 @@ function compute_steady_state_overlap_mapping(
 
     # Online generator capacity at start of interval
     NG = length(units.index)
-    online_capacity = sum(units.p_max[i] * x_0_curr[i] for i ∈ 1:NG)
+    online_capacity = sum(units.p_max[i] * x_0_curr[i] for i in 1:NG)
     U_norm = clamp(online_capacity / total_capacity, 0.0, 1.0)
 
     X_delta_norm, X_switch_ratio = commitment_boundary_deviation(units, x_0_curr, x_ref_curr)
     epsilon_state = clamp(epsilon / 2.0, 0.01, 0.08)
-    state_decay_floor = commitment_deviation_decay_overlap(X_delta_norm, X_switch_ratio, epsilon_state, min_overlap, max_overlap)
+    state_decay_floor = commitment_deviation_decay_overlap(
+        X_delta_norm, X_switch_ratio, epsilon_state, min_overlap, max_overlap)
 
     models = (trained_models !== nothing) ? trained_models : TrainedLossModels(mode)
 
     # Find the smallest overlap window H such that predicted accuracy loss <= epsilon
     model_selected_H = max_overlap
-    for H ∈ min_overlap:max_overlap
+    for H in min_overlap:max_overlap
         loss = 0.0
         if mode == "regression"
             beta = models.beta
             if length(beta) >= 6
-                loss = exp(beta[1] + beta[2] * L_norm + beta[3] * U_norm + beta[4] * X_delta_norm + beta[5] * X_switch_ratio + beta[6] * H)
+                loss = exp(beta[1] +
+                           beta[2] * L_norm +
+                           beta[3] * U_norm +
+                           beta[4] * X_delta_norm +
+                           beta[5] * X_switch_ratio +
+                           beta[6] * H,)
             else
                 loss = exp(beta[1] + beta[2] * L_norm + beta[3] * U_norm + beta[4] * H)
             end
@@ -97,9 +104,10 @@ Compute composite adaptive overlapping window size considering:
  3. Strong Net Load ramping & multi-scenario uncertainty coverage
 """
 function compute_adaptive_overlap_window(
-        loads::load, winds::wind, units::unit, start_time::Int64, exec_NT::Int64, alpha::Float64 = 0.25, epsilon::Float64 = 0.05,
-        min_overlap::Int64 = 2, max_overlap::Int64 = 12, pre_scheduling_results = nothing, interval_scheduling_id = 1,
-        steady_state_mode::String = "decay", trained_models = nothing, x_ref_curr::Union{Nothing, Vector{Float64}} = nothing)
+        loads::load, winds::wind, units::unit, start_time::Int64, exec_NT::Int64, alpha::Float64 = 0.25,
+        epsilon::Float64 = 0.05, min_overlap::Int64 = 2, max_overlap::Int64 = 12,
+        pre_scheduling_results = nothing, interval_scheduling_id = 1, steady_state_mode::String = "decay",
+        trained_models = nothing, x_ref_curr::Union{Nothing, Vector{Float64}} = nothing)
     NG = length(units.index)
 
     # Extract dynamic remaining dwell times of units at start of current interval
@@ -125,7 +133,7 @@ function compute_adaptive_overlap_window(
         remaining_time = total_time_avail - (start_time + exec_NT - 1)
         T_overlap = max(0, min(T_overlap, remaining_time))
         adaptive_overlap_verbose() &&
-            println("[AdaptiveOverlap] interval=$(interval_scheduling_id) criterion=fixed steady=$(fixed_val) final=$(T_overlap)")
+            println("[AdaptiveOverlap] interval=$(interval_scheduling_id) criterion=fixed steady=$(fixed_val) final=$(T_overlap)",)
         return T_overlap, false, fixed_val, 0, 0
     end
 
@@ -136,10 +144,18 @@ function compute_adaptive_overlap_window(
         # t_0/t_1 store elapsed state duration.  Convert them to remaining
         # mandatory residence time; zero means unknown history at the original
         # horizon and therefore must not create a fictitious dwell obligation.
-        online_remaining = [x_0_curr[i] > 0.5 && t_0_curr[i] > 0 ?
-                            max(0.0, units.min_shutup_time[i] - t_0_curr[i]) : 0.0 for i ∈ 1:NG]
-        offline_remaining = [x_0_curr[i] <= 0.5 && t_1_curr[i] > 0 ?
-                             max(0.0, units.min_shutdown_time[i] - t_1_curr[i]) : 0.0 for i ∈ 1:NG]
+        online_remaining = [if x_0_curr[i] > 0.5 && t_0_curr[i] > 0
+                                max(0.0, units.min_shutup_time[i] - t_0_curr[i])
+                            else
+                                0.0
+                            end
+                            for i in 1:NG]
+        offline_remaining = [if x_0_curr[i] <= 0.5 && t_1_curr[i] > 0
+                                 max(0.0, units.min_shutdown_time[i] - t_1_curr[i])
+                             else
+                                 0.0
+                             end
+                             for i in 1:NG]
         T_dwell_rem = max(0.0, maximum(online_remaining), maximum(offline_remaining))
         X_delta_norm, X_switch_ratio = commitment_boundary_deviation(units, x_0_curr, x_ref_curr)
 
@@ -149,7 +165,7 @@ function compute_adaptive_overlap_window(
         total_wind_cap = sum(winds.p_max)
 
         net_load_lookahead = zeros(length(total_load_lookahead))
-        for t ∈ eachindex(total_load_lookahead)
+        for t in eachindex(total_load_lookahead)
             scen_curves = winds.scenarios_curve[:, min(total_time_avail, start_time + t - 1)]
             avg_wind_factor = mean(scen_curves)
             net_load_lookahead[t] = total_load_lookahead[t] - total_wind_cap * avg_wind_factor
@@ -164,7 +180,7 @@ function compute_adaptive_overlap_window(
         sigma_load = std(total_load_lookahead)
 
         wind_ramps = [abs(winds.scenarios_curve[s, t + 1] - winds.scenarios_curve[s, t])
-                      for s ∈ 1:winds.scenarios_nums, t ∈ start_time:(end_horizon - 1)]
+                      for s in 1:winds.scenarios_nums, t in start_time:(end_horizon - 1)]
         R_wind_max = isempty(wind_ramps) ? 0.0 : maximum(wind_ramps)
 
         feat_vec = [U_norm, T_dwell_rem, L_norm, sigma_load, R_wind_max, X_delta_norm, X_switch_ratio]
@@ -187,10 +203,10 @@ function compute_adaptive_overlap_window(
 
         if adaptive_overlap_verbose()
             println("[AdaptiveOverlap] interval=$(interval_scheduling_id) start=$(start_time) mode=ml_prediction")
-            println("  boundary criterion: U_norm=$(round(U_norm; digits=4)), T_dwell_rem=$(round(T_dwell_rem; digits=2)), X_delta_norm=$(round(X_delta_norm; digits=4)), X_switch_ratio=$(round(X_switch_ratio; digits=4))")
-            println("  steady-state criterion: L_norm=$(round(L_norm; digits=4)), sigma_load=$(round(sigma_load; digits=4)), R_wind_max=$(round(R_wind_max; digits=4)), T_ml=$(T_o_pred)")
+            println("  boundary criterion: U_norm=$(round(U_norm; digits=4)), T_dwell_rem=$(round(T_dwell_rem; digits=2)), X_delta_norm=$(round(X_delta_norm; digits=4)), X_switch_ratio=$(round(X_switch_ratio; digits=4))",)
+            println("  steady-state criterion: L_norm=$(round(L_norm; digits=4)), sigma_load=$(round(sigma_load; digits=4)), R_wind_max=$(round(R_wind_max; digits=4)), T_ml=$(T_o_pred)",)
             println("  physical criteria: T_unit_start=$(T_unit), ramp_event=$(is_ramp), T_ramp=$(T_ramp)")
-            println("  final criterion: max(T_ml=$(T_o_pred), T_unit=$(T_unit), T_ramp=$(T_ramp))=$(max(T_o_pred, T_unit, T_ramp)); clamped_final=$(T_overlap), solved_horizon=$(exec_NT + T_overlap)")
+            println("  final criterion: max(T_ml=$(T_o_pred), T_unit=$(T_unit), T_ramp=$(T_ramp))=$(max(T_o_pred, T_unit, T_ramp)); clamped_final=$(T_overlap), solved_horizon=$(exec_NT + T_overlap)",)
         end
 
         return T_overlap, is_ramp, T_o_pred, T_unit, T_ramp
@@ -210,8 +226,8 @@ function compute_adaptive_overlap_window(
     if steady_state_mode == "decay"
         T_steady = calculate_boundary_sensitivity_decay(alpha, epsilon)
     else
-        T_steady = compute_steady_state_overlap_mapping(
-            loads, winds, units, start_time, exec_NT, epsilon, min_overlap, max_overlap, x_0_curr, steady_state_mode, trained_models, x_ref_curr)
+        T_steady = compute_steady_state_overlap_mapping(loads, winds, units, start_time, exec_NT, epsilon, min_overlap,
+            max_overlap, x_0_curr, steady_state_mode, trained_models, x_ref_curr)
     end
 
     # 2. Dynamic thermal-unit dwell requirement.
@@ -223,10 +239,14 @@ function compute_adaptive_overlap_window(
     # offline thermal units, t_1_curr is the remaining minimum offline time
     # before they may be started up. These values are already measured at the
     # current interval boundary, so do not subtract exec_NT again here.
-    online_remaining = [x_0_curr[i] > 0.5 && t_0_curr[i] > 0 ?
-                        max(0.0, units.min_shutup_time[i] - t_0_curr[i]) : 0.0 for i ∈ 1:NG]
-    offline_remaining = [x_0_curr[i] <= 0.5 && t_1_curr[i] > 0 ?
-                         max(0.0, units.min_shutdown_time[i] - t_1_curr[i]) : 0.0 for i ∈ 1:NG]
+    online_remaining = [x_0_curr[i] > 0.5 && t_0_curr[i] > 0 ? max(0.0, units.min_shutup_time[i] - t_0_curr[i]) : 0.0
+                        for i in 1:NG]
+    offline_remaining = [if x_0_curr[i] <= 0.5 && t_1_curr[i] > 0
+                             max(0.0, units.min_shutdown_time[i] - t_1_curr[i])
+                         else
+                             0.0
+                         end
+                         for i in 1:NG]
     T_dwell_rem = max(0.0, maximum(online_remaining), maximum(offline_remaining))
     T_unit = Int64(ceil(T_dwell_rem))
 
@@ -246,7 +266,7 @@ function compute_adaptive_overlap_window(
         println("[AdaptiveOverlap] interval=$(interval_scheduling_id) start=$(start_time) mode=$(steady_state_mode)")
         println("  steady-state criterion: T_steady=$(T_steady), epsilon=$(epsilon), alpha=$(alpha)")
         println("  physical criteria: T_unit_start=$(T_unit), ramp_event=$(is_ramp), T_ramp=$(T_ramp)")
-        println("  final criterion: max(T_steady=$(T_steady), T_ramp=$(T_ramp))=$(T_overlap_raw); clamped_final=$(T_overlap), solved_horizon=$(exec_NT + T_overlap)")
+        println("  final criterion: max(T_steady=$(T_steady), T_ramp=$(T_ramp))=$(T_overlap_raw); clamped_final=$(T_overlap), solved_horizon=$(exec_NT + T_overlap)",)
     end
 
     return T_overlap, is_ramp, T_steady, T_unit, T_ramp

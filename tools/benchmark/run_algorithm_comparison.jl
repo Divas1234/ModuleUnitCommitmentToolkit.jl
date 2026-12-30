@@ -2,17 +2,10 @@
 using Dates
 using JuMP
 using ModuleUnitCommitmentToolkit
-using ModuleUnitCommitmentToolkit:
-    uc_output_root,
-    uc_run_id,
-    uc_algorithm_run_dir,
-    uc_schedule_file_prefix,
-    uc_scheduling_output_dir,
-    build_jensen_subproblem_for_mean_scenario,
-    build_ccg_extensive_model,
-    fix_first_stage_commitment!,
-    assert_is_solved_and_feasible,
-    export_solved_uc_model_results
+using ModuleUnitCommitmentToolkit: uc_output_root, uc_run_id, uc_algorithm_run_dir, uc_schedule_file_prefix,
+                                   uc_scheduling_output_dir, build_jensen_subproblem_for_mean_scenario,
+                                   build_ccg_extensive_model, fix_first_stage_commitment!,
+                                   assert_is_solved_and_feasible, export_solved_uc_model_results
 
 include(joinpath(@__DIR__, "..", "benders", "setup.jl"))
 include(joinpath(@__DIR__, "..", "ccg", "solver.jl"))
@@ -34,7 +27,8 @@ end
 
 function mirror_power_balance_summary(algorithm_name::AbstractString, scenario_count::Int64; run_id::AbstractString = uc_run_id())
     prefix = uc_schedule_file_prefix(algorithm_name, scenario_count)
-    source_path = joinpath(uc_scheduling_output_dir(algorithm_name; run_id = run_id), prefix * "power_balance_summary.csv")
+    source_path = joinpath(uc_scheduling_output_dir(algorithm_name; run_id = run_id), prefix *
+                                                                                      "power_balance_summary.csv")
     isfile(source_path) || return nothing
     power_balance_dir = joinpath(algorithm_output_dir(algorithm_name; run_id = run_id), "power_balance")
     mkpath(power_balance_dir)
@@ -45,7 +39,8 @@ end
 
 function parse_benchmark_scenario_counts()
     if haskey(ENV, "BENCHMARK_SCENARIO_COUNTS")
-        return [parse(Int64, strip(value)) for value in split(ENV["BENCHMARK_SCENARIO_COUNTS"], ",") if !isempty(strip(value))]
+        return [parse(Int64, strip(value))
+                for value in split(ENV["BENCHMARK_SCENARIO_COUNTS"], ",") if !isempty(strip(value))]
     end
     return [parse(Int64, get(ENV, "BENCHMARK_SCENARIO_COUNT", "2"))]
 end
@@ -58,53 +53,19 @@ function should_keep_log_line(line::AbstractString)
     text = strip(line)
     isempty(text) && return false
 
-    noise_prefixes = (
-        "Set parameter ",
-        "Academic license",
-        "Step-1:",
-        "Step-2:",
-        "Initializing Benders",
-        "Objective function has been set",
-        "Generating renewable energy scenarios",
-    )
+    noise_prefixes = ("Set parameter ", "Academic license", "Step-1:", "Step-2:", "Initializing Benders",
+        "Objective function has been set", "Generating renewable energy scenarios")
     any(startswith(text, prefix) for prefix in noise_prefixes) && return false
 
-    noise_contains = (
-        "constraint modules included",
-        "objective functions exported",
-        "utility functions exported",
-        "all boundary conditions validated",
-        "multicuts_libs have been loaded",
-        "Benders decomposition [batch]",
-        "The [JULIA] environment_config",
-        "renewable energy curves module loaded",
-        "inputdata was written",
-        "Variables defined.",
-        "constraints:",
-        "MILP_type objective_function",
-        "LP_type subproblem objective_function",
-    )
+    noise_contains = ("constraint modules included", "objective functions exported", "utility functions exported",
+        "all boundary conditions validated", "multicuts_libs have been loaded", "Benders decomposition [batch]",
+        "The [JULIA] environment_config", "renewable energy curves module loaded", "inputdata was written",
+        "Variables defined.", "constraints:", "MILP_type objective_function", "LP_type subproblem objective_function")
     any(occursin(pattern, text) for pattern in noise_contains) && return false
 
-    keep_contains = (
-        "Starting",
-        "ITER",
-        "LOWER_bound",
-        "UPPER_bound",
-        "ACTIVE",
-        "GAP",
-        "ADDED",
-        "FINAL",
-        "Convergence achieved",
-        "C&CG convergence achieved",
-        "C&CG stopped",
-        "maximum iterations",
-        "No violated",
-        "WARNING",
-        "Error",
-        "bound",
-        "feasible_subproblems",
-    )
+    keep_contains = ("Starting", "ITER", "LOWER_bound", "UPPER_bound", "ACTIVE", "GAP", "ADDED",
+        "FINAL", "Convergence achieved", "C&CG convergence achieved", "C&CG stopped",
+        "maximum iterations", "No violated", "WARNING", "Error", "bound", "feasible_subproblems")
     any(occursin(pattern, text) for pattern in keep_contains) && return true
 
     # Numeric iteration rows printed by Benders and CCG.
@@ -159,26 +120,11 @@ function capture_stdout_to_file(path::AbstractString, fn::Function)
     return result_ref[], elapsed
 end
 
-function benders_data_tuple_to_namedtuple(config_param, units, lines, loads, winds, psses, NB, NG, NL, ND, NS, NT, NC, ND2, data_centers)
-    return (
-        config_param = config_param,
-        units = units,
-        lines = lines,
-        loads = loads,
-        winds = winds,
-        psses = psses,
-        data_centers = data_centers,
-        NB = NB,
-        NG = NG,
-        NL = NL,
-        ND = ND,
-        NT = NT,
-        NC = NC,
-        ND2 = ND2,
-        NW = Int64(length(winds.index)),
-        NS = NS,
-        full_scenario_probability = 1.0 / NS,
-    )
+function benders_data_tuple_to_namedtuple(
+        config_param, units, lines, loads, winds, psses, NB, NG, NL, ND, NS, NT, NC, ND2, data_centers)
+    return (config_param = config_param, units = units, lines = lines, loads = loads, winds = winds,
+        psses = psses, data_centers = data_centers, NB = NB, NG = NG, NL = NL, ND = ND, NT = NT, NC = NC,
+        ND2 = ND2, NW = Int64(length(winds.index)), NS = NS, full_scenario_probability = 1.0 / NS)
 end
 
 function solve_benchmark_benders(; scenario_limit::Int64 = 20)
@@ -204,19 +150,20 @@ function solve_benchmark_benders(; scenario_limit::Int64 = 20)
     data_centers = setup.data_centers
 
     NW = Int64(length(winds.index))
-    jensen_subproblem_struct = if get(ENV, "BENDERS_ENABLE_JENSEN_CUT", "0") == "1" && config_param.consider_multi_cuts == 1
-        build_jensen_subproblem_for_mean_scenario(NT, NB, NL, NG, ND, NC, ND2, NW, units, winds, loads, lines, data_centers, psses, config_param)
+    jensen_subproblem_struct = if get(ENV, "BENDERS_ENABLE_JENSEN_CUT", "0") == "1" &&
+                                  config_param.consider_multi_cuts == 1
+        build_jensen_subproblem_for_mean_scenario(
+            NT, NB, NL, NG, ND, NC, ND2, NW, units, winds, loads, lines, data_centers, psses, config_param)
     else
         nothing
     end
 
     result = multiple_benders_decomposition_scuc(
-        scuc_masterproblem, scuc_subproblem, master_model_struct, batch_sub_model_struct_dic, winds, config_param,
-        NG, NT, NW, ND, NL;
-        jensen_subproblem_struct = jensen_subproblem_struct,
-    )
+        scuc_masterproblem, scuc_subproblem, master_model_struct, batch_sub_model_struct_dic, winds,
+        config_param, NG, NT, NW, ND, NL; jensen_subproblem_struct = jensen_subproblem_struct)
 
-    data = benders_data_tuple_to_namedtuple(config_param, units, lines, loads, winds, psses, NB, NG, NL, ND, NS, NT, NC, ND2, data_centers)
+    data = benders_data_tuple_to_namedtuple(
+        config_param, units, lines, loads, winds, psses, NB, NG, NL, ND, NS, NT, NC, ND2, data_centers)
     cost_summary = nothing
     dispatch_model = nothing
     if result.incumbent !== nothing
@@ -225,14 +172,8 @@ function solve_benchmark_benders(; scenario_limit::Int64 = 20)
         optimize!(dispatch_model)
         assert_is_solved_and_feasible(dispatch_model)
         cost_summary = export_solved_uc_model_results(
-            dispatch_model,
-            data;
-            output_dir = uc_scheduling_output_dir("benders"),
-            winds = winds,
-            NS = NS,
-            scenarios_prob = 1.0 / NS,
-            file_prefix = uc_schedule_file_prefix("benders", NS),
-        )
+            dispatch_model, data; output_dir = uc_scheduling_output_dir("benders"), winds = winds,
+            NS = NS, scenarios_prob = 1.0 / NS, file_prefix = uc_schedule_file_prefix("benders", NS))
     else
         @warn "Benders did not produce an incumbent; scheduling CSV export was skipped."
     end
@@ -242,8 +183,7 @@ end
 
 function run_benders_benchmark(scenario_count::Int64)
     println("Starting benchmark Benders decomposition solver")
-    return capture_stdout_to_file(
-        algorithm_log_path("benders", scenario_count),
+    return capture_stdout_to_file(algorithm_log_path("benders", scenario_count),
         () -> begin
             result = solve_benchmark_benders(; scenario_limit = scenario_count)
             mirror_power_balance_summary("benders", scenario_count)
@@ -253,14 +193,12 @@ function run_benders_benchmark(scenario_count::Int64)
             println("FINAL LOWER BOUND:  ", result.lower_bound)
             println("FINAL GAP:          ", result.gap)
             return result
-        end,
-    )
+        end)
 end
 
 function run_ccg_benchmark(scenario_count::Int64)
     println("Starting benchmark C&CG solver")
-    return capture_stdout_to_file(
-        algorithm_log_path("ccg", scenario_count),
+    return capture_stdout_to_file(algorithm_log_path("ccg", scenario_count),
         () -> begin
             result = solve_ccg_unit_commitment(; scenario_limit = scenario_count)
             mirror_power_balance_summary("ccg", scenario_count)
@@ -270,14 +208,12 @@ function run_ccg_benchmark(scenario_count::Int64)
             println("FINAL LOWER BOUND:  ", result.lower_bound)
             println("FINAL GAP:          ", result.gap)
             return result
-        end,
-    )
+        end)
 end
 
 function run_extensive_form_benchmark(scenario_count::Int64)
     println("Starting benchmark extensive-form UC solver")
-    return capture_stdout_to_file(
-        algorithm_log_path("benchmark_uc", scenario_count),
+    return capture_stdout_to_file(algorithm_log_path("benchmark_uc", scenario_count),
         () -> begin
             result = solve_benchmark_uc(; scenario_limit = scenario_count)
             mirror_power_balance_summary("benchmark_uc", scenario_count)
@@ -287,11 +223,11 @@ function run_extensive_form_benchmark(scenario_count::Int64)
             println("FINAL BEST BOUND:   ", result.lower_bound)
             println("FINAL GAP:          ", result.gap)
             return result
-        end,
-    )
+        end)
 end
 
-function copy_algorithm_outputs_to_comparison(comparison_dir::AbstractString, algorithm_name::AbstractString; run_id::AbstractString = uc_run_id())
+function copy_algorithm_outputs_to_comparison(
+        comparison_dir::AbstractString, algorithm_name::AbstractString; run_id::AbstractString = uc_run_id())
     source_dir = algorithm_output_dir(algorithm_name; run_id = run_id)
     target_dir = joinpath(comparison_dir, algorithm_name)
     if isdir(target_dir)
@@ -306,10 +242,11 @@ function write_comparison_summary(comparison_dir::AbstractString, rows)
     open(summary_path, "w") do io
         println(io, "algorithm,scenarios,status,iterations,upper_bound,lower_bound,gap,runtime_seconds")
         for row in rows
-            println(
-                io,
-                join([row.algorithm, row.scenarios, row.status, row.iterations, row.upper_bound, row.lower_bound, row.gap, row.elapsed_seconds], ","),
-            )
+            println(io,
+                join(
+                    [row.algorithm, row.scenarios, row.status, row.iterations,
+                        row.upper_bound, row.lower_bound, row.gap, row.elapsed_seconds],
+                    ","))
         end
     end
     return summary_path
@@ -320,24 +257,11 @@ function write_summary_csv(comparison_dir::AbstractString, rows)
     open(summary_path, "w") do io
         println(io, "algorithm,scenarios,status,iterations,lower_bound,upper_bound,gap,elapsed_seconds,max_ram_mb,log_path")
         for row in rows
-            println(
-                io,
+            println(io,
                 join(
-                    [
-                        row.algorithm,
-                        row.scenarios,
-                        row.status,
-                        row.iterations,
-                        row.lower_bound,
-                        row.upper_bound,
-                        row.gap,
-                        row.elapsed_seconds,
-                        row.max_ram_mb,
-                        row.log_path,
-                    ],
-                    ",",
-                ),
-            )
+                    [row.algorithm, row.scenarios, row.status, row.iterations, row.lower_bound,
+                        row.upper_bound, row.gap, row.elapsed_seconds, row.max_ram_mb, row.log_path],
+                    ","))
         end
     end
     return summary_path
@@ -368,18 +292,10 @@ end
 
 function result_summary_row(algorithm_name::AbstractString, scenario_count::Int64, result, elapsed_seconds::Real)
     log_path = algorithm_log_path(algorithm_name, scenario_count)
-    return (
-        algorithm = algorithm_name,
-        scenarios = scenario_count,
-        status = result_status(result),
-        iterations = result_iterations(algorithm_name, result),
-        lower_bound = result.lower_bound,
-        upper_bound = result.upper_bound,
-        gap = result.gap,
-        elapsed_seconds = round(elapsed_seconds; digits = 3),
-        max_ram_mb = round(result_max_ram_mb(result); digits = 2),
-        log_path = log_path,
-    )
+    return (algorithm = algorithm_name, scenarios = scenario_count, status = result_status(result),
+        iterations = result_iterations(algorithm_name, result), lower_bound = result.lower_bound,
+        upper_bound = result.upper_bound, gap = result.gap, elapsed_seconds = round(elapsed_seconds; digits = 3),
+        max_ram_mb = round(result_max_ram_mb(result); digits = 2), log_path = log_path)
 end
 
 function write_iteration_history_csv(comparison_dir::AbstractString, entries)
@@ -391,23 +307,11 @@ function write_iteration_history_csv(comparison_dir::AbstractString, entries)
             scenario_count = entry.scenarios
             result = entry.result
             if algorithm_name == "benchmark_uc"
-                println(
-                    io,
+                println(io,
                     join(
-                        [
-                            algorithm_name,
-                            scenario_count,
-                            1,
-                            scenario_count,
-                            result.lower_bound,
-                            result.upper_bound,
-                            result.gap,
-                            "",
-                            result_max_ram_mb(result),
-                        ],
-                        ",",
-                    ),
-                )
+                        [algorithm_name, scenario_count, 1, scenario_count, result.lower_bound,
+                            result.upper_bound, result.gap, "", result_max_ram_mb(result)],
+                        ","))
                 continue
             end
             for history_row in result.history
@@ -425,23 +329,11 @@ function write_iteration_history_csv(comparison_dir::AbstractString, entries)
                 upper_bound = get(history_row, :upper_bound, result.upper_bound)
                 gap = get(history_row, :gap, result.gap)
                 ram_mb = get(history_row, :memory_mb, result_max_ram_mb(result))
-                println(
-                    io,
+                println(io,
                     join(
-                        [
-                            algorithm_name,
-                            scenario_count,
-                            history_row.iteration,
-                            active_scenarios,
-                            lower_bound,
-                            upper_bound,
-                            gap,
-                            added_scenarios,
-                            ram_mb,
-                        ],
-                        ",",
-                    ),
-                )
+                        [algorithm_name, scenario_count, history_row.iteration, active_scenarios,
+                            lower_bound, upper_bound, gap, added_scenarios, ram_mb],
+                        ","))
             end
         end
     end
@@ -451,24 +343,12 @@ end
 function power_balance_quality_row(algorithm_name::AbstractString, scenario_count::Int64)
     path = joinpath(algorithm_output_dir(algorithm_name), "power_balance", "$(algorithm_name)_$(scenario_count)_scenarios.csv")
     if !isfile(path)
-        return (
-            algorithm = algorithm_name,
-            scenarios = scenario_count,
-            max_abs_balance_error = missing,
-            total_load_curtailment = missing,
-            total_wind_curtailment = missing,
-            peak_served_load = missing,
-        )
+        return (algorithm = algorithm_name, scenarios = scenario_count, max_abs_balance_error = missing,
+            total_load_curtailment = missing, total_wind_curtailment = missing, peak_served_load = missing)
     end
     lines = readlines(path)
-    isempty(lines) && return (
-        algorithm = algorithm_name,
-        scenarios = scenario_count,
-        max_abs_balance_error = missing,
-        total_load_curtailment = missing,
-        total_wind_curtailment = missing,
-        peak_served_load = missing,
-    )
+    isempty(lines) && return (algorithm = algorithm_name, scenarios = scenario_count, max_abs_balance_error = missing,
+        total_load_curtailment = missing, total_wind_curtailment = missing, peak_served_load = missing)
     header = split(lines[1], ",")
     column_index(name) = findfirst(==(name), header)
     net_balance_idx = column_index("net_balance")
@@ -486,14 +366,9 @@ function power_balance_quality_row(algorithm_name::AbstractString, scenario_coun
         total_wind_curtailment += parse(Float64, values[wind_spill_idx])
         peak_served_load = max(peak_served_load, parse(Float64, values[served_load_idx]))
     end
-    return (
-        algorithm = algorithm_name,
-        scenarios = scenario_count,
-        max_abs_balance_error = max_abs_balance_error,
-        total_load_curtailment = total_load_curtailment,
-        total_wind_curtailment = total_wind_curtailment,
-        peak_served_load = peak_served_load,
-    )
+    return (algorithm = algorithm_name, scenarios = scenario_count,
+        max_abs_balance_error = max_abs_balance_error, total_load_curtailment = total_load_curtailment,
+        total_wind_curtailment = total_wind_curtailment, peak_served_load = peak_served_load)
 end
 
 function write_power_balance_quality_csv(comparison_dir::AbstractString, summary_rows)
@@ -502,20 +377,11 @@ function write_power_balance_quality_csv(comparison_dir::AbstractString, summary
         println(io, "algorithm,scenarios,max_abs_balance_error,total_load_curtailment,total_wind_curtailment,peak_served_load")
         for row in summary_rows
             quality = power_balance_quality_row(row.algorithm, row.scenarios)
-            println(
-                io,
+            println(io,
                 join(
-                    [
-                        quality.algorithm,
-                        quality.scenarios,
-                        quality.max_abs_balance_error,
-                        quality.total_load_curtailment,
-                        quality.total_wind_curtailment,
-                        quality.peak_served_load,
-                    ],
-                    ",",
-                ),
-            )
+                    [quality.algorithm, quality.scenarios, quality.max_abs_balance_error,
+                        quality.total_load_curtailment, quality.total_wind_curtailment, quality.peak_served_load],
+                    ","))
         end
     end
     return path
@@ -537,10 +403,8 @@ function write_benchmark_report(comparison_dir::AbstractString, run_id::Abstract
         println(io, "| Algorithm | Scenarios | Status | Iterations | Lower bound | Upper bound | Gap | Time (s) | Max RAM (MB) |")
         println(io, "|---|---:|---|---:|---:|---:|---:|---:|---:|")
         for row in summary_rows
-            println(
-                io,
-                "| $(row.algorithm) | $(row.scenarios) | $(row.status) | $(row.iterations) | $(row.lower_bound) | $(row.upper_bound) | $(row.gap) | $(row.elapsed_seconds) | $(row.max_ram_mb) |",
-            )
+            println(io,
+                "| $(row.algorithm) | $(row.scenarios) | $(row.status) | $(row.iterations) | $(row.lower_bound) | $(row.upper_bound) | $(row.gap) | $(row.elapsed_seconds) | $(row.max_ram_mb) |")
         end
         println(io)
         println(io, "## Tables")
@@ -551,22 +415,14 @@ function write_benchmark_report(comparison_dir::AbstractString, run_id::Abstract
         println(io)
         println(io, "## Interpretation")
         println(io)
-        println(
-            io,
-            "- Benchmark UC solves the full extensive-form SCUC directly and is the reference result for objective, feasibility, runtime, and memory.",
-        )
-        println(
-            io,
-            "- Benders evaluates scenario subproblems under first-stage commitments; the exported scheduling files use the best incumbent dispatch reconstruction.",
-        )
-        println(
-            io,
-            "- CCG starts from a scenario subset and adds uncovered scenarios; its active-scenario history is recorded in `iteration_history.csv`.",
-        )
-        return println(
-            io,
-            "- Power-balance quality reports residual balance error, load curtailment, wind curtailment, and peak served load from each algorithm's generated power-balance CSV.",
-        )
+        println(io,
+            "- Benchmark UC solves the full extensive-form SCUC directly and is the reference result for objective, feasibility, runtime, and memory.")
+        println(io,
+            "- Benders evaluates scenario subproblems under first-stage commitments; the exported scheduling files use the best incumbent dispatch reconstruction.")
+        println(io,
+            "- CCG starts from a scenario subset and adds uncovered scenarios; its active-scenario history is recorded in `iteration_history.csv`.")
+        return println(io,
+            "- Power-balance quality reports residual balance error, load curtailment, wind curtailment, and peak served load from each algorithm's generated power-balance CSV.")
     end
     return path
 end

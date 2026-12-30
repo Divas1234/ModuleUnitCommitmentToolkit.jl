@@ -147,17 +147,8 @@ function hd_evaluate_nadir_critical_inertia(D_sync::Float64, p::HDFrequencyParam
     end
 
     nadir_at(H) = hd_effective_nadir_pu(
-        H,
-        D_sync,
-        p.droop_gain_K,
-        p.reheat_time_T,
-        p.turbine_fraction_FH,
-        p.delta_p_pu;
-        H_vsm = p.H_vsm,
-        D_vsm = p.D_vsm,
-        K_conv = p.K_conv,
-        include_overdamped = true,
-    )
+        H, D_sync, p.droop_gain_K, p.reheat_time_T, p.turbine_fraction_FH, p.delta_p_pu;
+        H_vsm = p.H_vsm, D_vsm = p.D_vsm, K_conv = p.K_conv, include_overdamped = true)
 
     # Scan from a small positive inertia up to H_win_hi (zero-allocation lazy range)
     H_start = 1.0e-4
@@ -243,10 +234,8 @@ function assess_hd_frequency_region(p::HDFrequencyParameters)
 
     effective_upper = isfinite(p.inertia_max) ? min.(underdamped_upper, p.inertia_max) : underdamped_upper
 
-    feasible_mask = isfinite.(required_inertia) .&
-                    isfinite.(effective_upper) .&
-                    (damping_grid .>= min_damping_demand - 1.0e-9) .&
-                    (required_inertia .<= effective_upper .+ 1.0e-9)
+    feasible_mask = isfinite.(required_inertia) .& isfinite.(effective_upper) .&
+                    (damping_grid .>= min_damping_demand - 1.0e-9) .& (required_inertia .<= effective_upper .+ 1.0e-9)
     feasible_indices = _largest_contiguous_true_run(feasible_mask)
 
     min_inertia_demand = isempty(feasible_indices) ? Inf : minimum(required_inertia[feasible_indices])
@@ -272,25 +261,9 @@ function assess_hd_frequency_region(p::HDFrequencyParameters)
     end
 
     return HDFrequencyRegionResult(
-        p,
-        damping_grid,
-        underdamped_lower,
-        effective_upper,
-        nadir_critical,
-        required_inertia,
-        H_rocof_total,
-        H_rocof_sync,
-        D_qss_total,
-        D_qss_sync,
-        D_nadir_min,
-        min_damping_demand,
-        max_damping_bound,
-        min_inertia_demand,
-        max_inertia_bound,
-        quad_coeffs,
-        feasible_indices,
-        vertices,
-    )
+        p, damping_grid, underdamped_lower, effective_upper, nadir_critical, required_inertia,
+        H_rocof_total, H_rocof_sync, D_qss_total, D_qss_sync, D_nadir_min, min_damping_demand,
+        max_damping_bound, min_inertia_demand, max_inertia_bound, quad_coeffs, feasible_indices, vertices)
 end
 
 """
@@ -302,23 +275,12 @@ demand, converter support, and H–D security region statistics.
 function hd_region_summary_dataframe(res::HDFrequencyRegionResult)
     p = res.params
     return DataFrame(
-        metric = [
-            "Area ID",
-            "Base Frequency f0 (Hz)",
-            "Contingency ΔP (pu)",
-            "Equivalent Droop Gain K (pu)",
-            "Turbine Fraction F_H",
-            "Reheat Time Constant T (s)",
-            "Converter Support (H_vsm / D_vsm / K_conv)",
-            "RoCoF Limit (Hz/s) -> Min Inertia Total / Sync (s)",
-            "QSS Limit (Hz) -> Min Damping Total / Sync (pu)",
-            "Nadir Limit (Hz) -> Nadir Min Damping (pu)",
-            "Overall Min / Max Damping Bound D_min / D_max (pu)",
-            "Overall Min / Max Inertia Bound H_min / H_max (s)",
-            "Feasible Grid Points",
-        ],
-        value = [
-            string(p.area_id),
+        metric = ["Area ID", "Base Frequency f0 (Hz)", "Contingency ΔP (pu)", "Equivalent Droop Gain K (pu)",
+            "Turbine Fraction F_H", "Reheat Time Constant T (s)", "Converter Support (H_vsm / D_vsm / K_conv)",
+            "RoCoF Limit (Hz/s) -> Min Inertia Total / Sync (s)", "QSS Limit (Hz) -> Min Damping Total / Sync (pu)",
+            "Nadir Limit (Hz) -> Nadir Min Damping (pu)", "Overall Min / Max Damping Bound D_min / D_max (pu)",
+            "Overall Min / Max Inertia Bound H_min / H_max (s)", "Feasible Grid Points"],
+        value = [string(p.area_id),
             string(round(p.f0_hz; digits = 2)),
             string(round(p.delta_p_pu; digits = 4)),
             string(round(p.droop_gain_K; digits = 4)),
@@ -330,7 +292,5 @@ function hd_region_summary_dataframe(res::HDFrequencyRegionResult)
             "$(round(p.nadir_limit_hz; digits = 2)) -> $(round(res.nadir_min_damping_sync; digits = 4))",
             "$(round(res.min_damping_demand; digits = 4)) / $(round(res.max_damping_bound; digits = 4))",
             "$(round(res.min_inertia_demand; digits = 4)) / $(round(res.max_inertia_bound; digits = 4))",
-            "$(length(res.feasible_indices)) / $(length(res.damping_grid))",
-        ],
-    )
+            "$(length(res.feasible_indices)) / $(length(res.damping_grid))"])
 end

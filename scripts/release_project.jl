@@ -61,7 +61,7 @@ function print_usage()
              --execute             Actually write files and run git/gh commands.
                                    Without this flag the script is a dry-run.
              -h, --help            Show this help.
-           """)
+           """,)
 end
 
 function parse_args(args)
@@ -213,7 +213,9 @@ end
 
 function validate_options(options::ReleaseOptions)
     options.version !== nothing && options.bump !== nothing && die("Use either --version or --bump, not both.")
-    options.version === nothing && options.bump === nothing && die("Specify --version X.Y.Z or --bump patch|minor|major.")
+    options.version === nothing &&
+        options.bump === nothing &&
+        die("Specify --version X.Y.Z or --bump patch|minor|major.")
     options.push && !options.tag && die("--push requires a tag; remove --no-tag or do not use --push.")
     options.github_release && !options.push && die("--github-release requires --push.")
     return nothing

@@ -24,7 +24,7 @@ function _read_excel_sheet(workbook, preferred::AbstractString, legacy::Union{No
     elseif legacy !== nothing && legacy in sheets
         return workbook[legacy]
     end
-    error("Required Excel sheet `$(preferred)` not found in workbook (available: $(sheets))")
+    return error("Required Excel sheet `$(preferred)` not found in workbook (available: $(sheets))")
 end
 
 function _read_sheet_matrix(sheet, last_col::AbstractString, ncols::Int)
@@ -54,7 +54,8 @@ function readxlssheet(data_file::AbstractString = unit_commitment_data_file())
     load_data = _read_sheet_matrix(_read_excel_sheet(df, "load_data"), "C", 3)
     data_center_data = _read_sheet_matrix(_read_excel_sheet(df, "data_centers", "data_centra"), "I", 9)
 
-    return units_freq_param, winds_freq_param, storage_system_data, gen_data, gen_cost, line_data, load_curve, load_data, data_center_data
+    return units_freq_param,
+    winds_freq_param, storage_system_data, gen_data, gen_cost, line_data, load_curve, load_data, data_center_data
 end
 
 """
@@ -68,7 +69,8 @@ required for Security-Constrained Unit Commitment (SCUC) optimization.
 A consolidated tuple of physical component structs, optimization parameters, and topological dimensions
 (e.g., number of buses `NB`, number of generators `NG`, number of lines `NL`, etc.).
 """
-function forminputdata(DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsFreqParam, storage_data, data_center_data; horizon::Union{Nothing, Integer} = nothing)
+function forminputdata(DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsFreqParam,
+        storage_data, data_center_data; horizon::Union{Nothing, Integer} = nothing)
 
     # Topological dimension mappings (DataGen,DataBranch,DataLoad,LoadCurve,GenCost = IEEE_RTS6())
     NL = Int64(size(DataBranch)[1])::Int64 # Number of Transmission Lines
@@ -82,12 +84,13 @@ function forminputdata(DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsF
     NC > 0 && append!(bus_candidates, Int64.(storage_data[:, 2]))
     size(data_center_data, 1) > 0 && append!(bus_candidates, Int64.(data_center_data[:, 2]))
     isempty(bus_candidates) && throw(ArgumentError("Input workbook defines no buses"))
-    minimum(bus_candidates) >= 1 || throw(ArgumentError("Bus indices must be >= 1; got minimum $(minimum(bus_candidates))"))
+    minimum(bus_candidates) >= 1 ||
+        throw(ArgumentError("Bus indices must be >= 1; got minimum $(minimum(bus_candidates))"))
     NB = Int64(maximum(bus_candidates))::Int64 # Number of Buses
     available_periods = Int64(size(LoadCurve, 1))
     NT = horizon === nothing ? Int64(24) : Int64(horizon)
     if NT <= 0 || NT > available_periods
-        throw(ArgumentError("horizon must be between 1 and $(available_periods) for the loaded Excel LoadCurve; got $(NT)"))
+        throw(ArgumentError("horizon must be between 1 and $(available_periods) for the loaded Excel LoadCurve; got $(NT)",),)
     end
 
     # --- 1. Generator Parameters ---
@@ -172,11 +175,8 @@ function forminputdata(DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsF
     # CU/CU1/CD/Cold: Startup costs (intervals) and shutdown costs, cold start limits
     # Hg/Dg/Kg/Fg/Tg/Rg: Frequency regulation parameters (inertia, damping, gain, deadband, etc.)
     units = unit(
-        Gens_Index, Gens_LocateBus, Gens_Pmax, Gens_Pmin,
-        Gens_RU, Gens_RD, Gens_SU, Gens_SD, Gens_TU, Gens_TD, Gens_x0, Gens_t0, Gens_p0,
-        Gens_a, Gens_b, Gens_c, Gens_CU, Gens_CU1, Gens_CD, Gens_Cold,
-        Hg, Dg, Kg, Fg, Tg, Rg,
-    )
+        Gens_Index, Gens_LocateBus, Gens_Pmax, Gens_Pmin, Gens_RU, Gens_RD, Gens_SU, Gens_SD, Gens_TU, Gens_TD, Gens_x0,
+        Gens_t0, Gens_p0, Gens_a, Gens_b, Gens_c, Gens_CU, Gens_CU1, Gens_CD, Gens_Cold, Hg, Dg, Kg, Fg, Tg, Rg)
     # lines = transmissionline(Trans_From, Trans_To, Trans_x, Trans_b, Trans_Pmax, Trans_Pmin)
 
     # Initialize transmission line structure
@@ -194,7 +194,8 @@ function forminputdata(DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsF
     # γ⁺/γ⁻: Charging and discharging ramp rates
     # η⁺/η⁻: Charging and discharging efficiency
     # δₛ: Self-discharge rate
-    storages = pss(Pss_index, Pss_locatebus, Pss_q_max, Pss_q_min, Pss_p⁺, Pss_p⁻, Pss_P₀, Pss_γ⁺, Pss_γ⁻, Pss_η⁺, Pss_η⁻, Pss_δₛ)
+    storages = pss(
+        Pss_index, Pss_locatebus, Pss_q_max, Pss_q_min, Pss_p⁺, Pss_p⁻, Pss_P₀, Pss_γ⁺, Pss_γ⁻, Pss_η⁺, Pss_η⁻, Pss_δₛ)
 
     # Initialize electrical load distribution structure
     # Index/LocateBus: Load ID and connected bus ID
@@ -229,9 +230,8 @@ function forminputdata(DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsF
     # sv_constant: Server power constant (reflecting PUE efficiency characteristics)
     # λ/μ: Task arrival rate and processing service rate parameters
     # computational_power_tasks: Time-series computational load task curve
-    data_center_data = DataCenters(
-        dc_index, dc_locatebus, dc_pmax, dc_pmin, dc_voltage_regulation, dc_idle_power, dc_sv_constant, dc_λ, dc_μ, dc_computational_power_tasks,
-    )
+    data_center_data = DataCenters(dc_index, dc_locatebus, dc_pmax, dc_pmin, dc_voltage_regulation,
+        dc_idle_power, dc_sv_constant, dc_λ, dc_μ, dc_computational_power_tasks)
 
     println("Step-2: imput data are loaded")
 

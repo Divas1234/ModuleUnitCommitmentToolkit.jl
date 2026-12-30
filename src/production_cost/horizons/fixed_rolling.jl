@@ -18,20 +18,8 @@ end
 function _slice_pcm_window_winds(winds, t_start::Int, t_end::Int)
     total_cols = size(winds.scenarios_curve, 2)
     idx = [mod1(t, total_cols) for t in t_start:t_end]
-    return WindUnits(
-        winds.index,
-        winds.locatebus,
-        winds.p_max,
-        winds.scenarios_prob,
-        winds.scenarios_nums,
-        winds.scenarios_curve[:, idx],
-        winds.Fcmode,
-        winds.Kw,
-        winds.Rw,
-        winds.Mw,
-        winds.Dw,
-        winds.Tw,
-    )
+    return WindUnits(winds.index, winds.locatebus, winds.p_max, winds.scenarios_prob, winds.scenarios_nums,
+        winds.scenarios_curve[:, idx], winds.Fcmode, winds.Kw, winds.Rw, winds.Mw, winds.Dw, winds.Tw)
 end
 
 function _update_units_initial_state(units, results::AbstractDict, NG::Int, window_hours::Int)
@@ -40,11 +28,7 @@ function _update_units_initial_state(units, results::AbstractDict, NG::Int, wind
     next_units.p_0 = Float64.(vec(results["p₀"][1:NG, window_hours]))
     if haskey(results, "u₀") && haskey(results, "v₀")
         res_up, res_down = get_generators_upoff_durations(
-            units,
-            results["u₀"][1:NG, 1:window_hours],
-            results["v₀"][1:NG, 1:window_hours],
-            NG,
-        )
+            units, results["u₀"][1:NG, 1:window_hours], results["v₀"][1:NG, 1:window_hours], NG)
         next_units.t_0 = Float64.(res_up[:, 1])
         next_units.t_1 = Float64.(res_down[:, 1])
     end
@@ -57,12 +41,8 @@ end
 Execute non-overlapping fixed-horizon PCM (or full-horizon Benchmark when `policy.intervals == 1`)
 without mutating any global script state.
 """
-function execute_fixed_horizon_pcm(
-    formulation::AbstractPCMFormulation,
-    policy::FixedHorizonPolicy;
-    cfg::PCMConfig = PCMConfig(),
-    label::String = "",
-)
+function execute_fixed_horizon_pcm(formulation::AbstractPCMFormulation, policy::FixedHorizonPolicy;
+        cfg::PCMConfig = PCMConfig(), label::String = "")
     Random.seed!(cfg.random_seed)
     t_start_wall = time()
     isdefined(@__MODULE__, :reset_pcm_cluster_stats!) && reset_pcm_cluster_stats!()
@@ -71,7 +51,8 @@ function execute_fixed_horizon_pcm(
 
     env_pairs = Pair{String, String}[]
     if formulation isa ClusteredFormulation
-        haskey(ENV, "PCM_CLUSTER_OUTPUT_BINS") || push!(env_pairs, "PCM_CLUSTER_OUTPUT_BINS" => (perf == "fast" ? "5" : "9"))
+        haskey(ENV, "PCM_CLUSTER_OUTPUT_BINS") ||
+            push!(env_pairs, "PCM_CLUSTER_OUTPUT_BINS" => (perf == "fast" ? "5" : "9"))
     end
     haskey(ENV, "PCM_MIP_GAP") || push!(env_pairs, "PCM_MIP_GAP" => (perf == "fast" ? "0.03" : "0.015"))
 
@@ -104,26 +85,8 @@ function execute_fixed_horizon_pcm(
 
             t_win = time()
             results = each_period_scucmodel_modules(
-                mini_NT,
-                d.NB,
-                NG,
-                d.ND,
-                d.NC,
-                d.ND2,
-                current_units,
-                win_loads,
-                win_winds,
-                d.lines,
-                d.data_centers,
-                d.config_param,
-                d.storages,
-                scenarios_prob,
-                d.NL,
-                k,
-                d.hydros,
-                d.NH;
-                formulation = formulation_sym,
-            )
+                mini_NT, d.NB, NG, d.ND, d.NC, d.ND2, current_units, win_loads, win_winds, d.lines, d.data_centers,
+                d.config_param, d.storages, scenarios_prob, d.NL, k, d.hydros, d.NH; formulation = formulation_sym)
             dt_win = time() - t_win
             push!(interval_times, dt_win)
             results === nothing && error("Fixed-horizon PCM ($method_label) failed at interval $k.")
@@ -150,28 +113,20 @@ function execute_fixed_horizon_pcm(
         end
 
         elapsed = time() - t_start_wall
-        cluster_stats_snapshot = isdefined(@__MODULE__, :snapshot_pcm_cluster_stats) ?
-            snapshot_pcm_cluster_stats() : nothing
-        disaggregation_stats_snapshot = isdefined(@__MODULE__, :snapshot_pcm_disaggregation_stats) ?
-            snapshot_pcm_disaggregation_stats() : nothing
-        return (
-            method = method_label,
-            formulation = formulation_sym,
-            overlap = false,
-            status = "OPTIMAL",
-            total_cost = total_cost,
-            runtime_seconds = elapsed,
-            intervals = n_intervals,
-            window_hours = mini_NT,
-            total_hours = total_hours,
-            physical_units = NG,
-            units = d.units,
-            interval_costs = interval_costs,
-            interval_times = interval_times,
-            commitment = full_x,
-            dispatch = full_p,
-            cluster_stats = cluster_stats_snapshot,
-            disaggregation_stats = disaggregation_stats_snapshot,
-        )
+        cluster_stats_snapshot = if isdefined(@__MODULE__, :snapshot_pcm_cluster_stats)
+            snapshot_pcm_cluster_stats()
+        else
+            nothing
+        end
+        disaggregation_stats_snapshot = if isdefined(@__MODULE__, :snapshot_pcm_disaggregation_stats)
+            snapshot_pcm_disaggregation_stats()
+        else
+            nothing
+        end
+        return (method = method_label, formulation = formulation_sym, overlap = false, status = "OPTIMAL",
+            total_cost = total_cost, runtime_seconds = elapsed, intervals = n_intervals, window_hours = mini_NT,
+            total_hours = total_hours, physical_units = NG, units = d.units, interval_costs = interval_costs,
+            interval_times = interval_times, commitment = full_x, dispatch = full_p,
+            cluster_stats = cluster_stats_snapshot, disaggregation_stats = disaggregation_stats_snapshot)
     end
 end

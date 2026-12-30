@@ -1,5 +1,6 @@
 # Environment configuration is loaded by the Benders setup entry point.
-isdefined(@__MODULE__, :SUC_scucmodel) || include(joinpath(@__DIR__, "..", "..", "..", "unit_commitment", "scuc_model.jl"))
+isdefined(@__MODULE__, :SUC_scucmodel) ||
+    include(joinpath(@__DIR__, "..", "..", "..", "unit_commitment", "scuc_model.jl"))
 
 """
 `bd_masterfunction(...)`
@@ -13,21 +14,8 @@ lower-bound objective.
 - A tuple: `(scuc_masterproblem::Model, master_scuc_struct::SCUCM_Model)`
 """
 function bd_masterfunction(
-    NT::Int64,
-    NB::Int64,
-    NG::Int64,
-    ND::Int64,
-    NC::Int64,
-    ND2::Int64,
-    NS::Int64,
-    NW::Int64,
-    units::unit,
-    loads::load,
-    winds::wind,
-    config_param::config,
-    scenarios_prob::Float64;
-    storages = nothing,
-)
+        NT::Int64, NB::Int64, NG::Int64, ND::Int64, NC::Int64, ND2::Int64, NS::Int64, NW::Int64, units::unit,
+        loads::load, winds::wind, config_param::config, scenarios_prob::Float64; storages = nothing)
     println("Initializing Benders Master Problem construction...")
     Δp_contingency = define_contingency_size(units, NG)
     scuc_masterproblem = build_uc_model(; silent = true)
@@ -35,8 +23,8 @@ function bd_masterfunction(
     # set_silent(scuc_masterproblem)
     # --- Define Variables ---
     # Define decision variables for the optimization model
-    scuc_masterproblem, x, u, v, su₀, sd₀, κ⁺, κ⁻, α, β, θ =
-        define_masterproblem_decision_variables!(scuc_masterproblem::Model, NT, NG, ND, NC, ND2, NS, NW, config_param)
+    scuc_masterproblem, x, u, v, su₀, sd₀, κ⁺, κ⁻, α, β, θ = define_masterproblem_decision_variables!(
+        scuc_masterproblem::Model, NT, NG, ND, NC, ND2, NS, NW, config_param)
     pg₀ = sr⁺ = sr⁻ = Δpd = Δpw = pc⁺ = pc⁻ = qc = pss_sumchargeenergy = Matrix{VariableRef}(undef, 0, 0)
     pgₖ = Array{VariableRef, 3}(undef, 0, 0, 0)
     # NOTE - save the decision variables in a dictionary for easy access
@@ -45,8 +33,8 @@ function bd_masterfunction(
 
     # --- Set Objective ---
     # Set the objective function to be minimized
-    scuc_masterproblem, obj =
-        set_masterproblem_objective_economic!(scuc_masterproblem::Model, NT, NG, ND, NW, NS, units, config_param, scenarios_prob)
+    scuc_masterproblem, obj = set_masterproblem_objective_economic!(
+        scuc_masterproblem::Model, NT, NG, ND, NW, NS, units, config_param, scenarios_prob)
 
     # NOTE - save the objective function in a dictionary for easy access
     master_obj = SCUCModel_objective_function(obj)
@@ -59,24 +47,20 @@ function bd_masterfunction(
 
     # --- Add Constraints ---
     # Add the constraints to the optimization model
-    scuc_masterproblem,
-    _units_minuptime_constr,
-    _units_mindowntime_constr,
-    _units_init_stateslogic_consist_constr,
-    _units_states_consist_constr,
-    _units_init_shutup_cost_constr,
-    _units_init_shutdown_cost_constr,
-    _units_shutup_cost_constr,
-    _units_shutdown_cost_constr = add_unit_operation_constraints!(scuc_masterproblem, NT, NG, units, onoffinit)
-    _master_supply_adequacy_constr =
-        add_master_supply_adequacy_constraints!(
-            scuc_masterproblem, NT, NG, ND, NW, units, loads, winds;
-            storages = storages, NC = NC, NS = NS, consider_bess = config_param.consider_bess,
-        )
+    scuc_masterproblem, _units_minuptime_constr, _units_mindowntime_constr, _units_init_stateslogic_consist_constr,
+    _units_states_consist_constr, _units_init_shutup_cost_constr, _units_init_shutdown_cost_constr,
+    _units_shutup_cost_constr, _units_shutdown_cost_constr = add_unit_operation_constraints!(
+        scuc_masterproblem, NT, NG, units, onoffinit)
+    _master_supply_adequacy_constr = add_master_supply_adequacy_constraints!(
+        scuc_masterproblem, NT, NG, ND, NW, units, loads, winds; storages = storages,
+        NC = NC, NS = NS, consider_bess = config_param.consider_bess)
     _master_storage_binary_constr = add_master_storage_binary_constraints!(scuc_masterproblem, NT, NC, NS, config_param)
-    _frequency_constr = add_frequency_constraints!(scuc_masterproblem, NT, NG, NC, NS, units, nothing, config_param, Δp_contingency; winds = winds)
-    _master_freq_feas_constr = add_master_frequency_feasibility_cuts!(scuc_masterproblem, NT, NG, units, config_param; Δp_contingency = Δp_contingency)
-    _master_freq_logic_constr = add_master_frequency_logic_cuts!(scuc_masterproblem, NT, NG, units, config_param; winds = winds, Δp_contingency = Δp_contingency)
+    _frequency_constr = add_frequency_constraints!(
+        scuc_masterproblem, NT, NG, NC, NS, units, nothing, config_param, Δp_contingency; winds = winds)
+    _master_freq_feas_constr = add_master_frequency_feasibility_cuts!(
+        scuc_masterproblem, NT, NG, units, config_param; Δp_contingency = Δp_contingency)
+    _master_freq_logic_constr = add_master_frequency_logic_cuts!(
+        scuc_masterproblem, NT, NG, units, config_param; winds = winds, Δp_contingency = Δp_contingency)
     # add_curtailment_constraints!(scuc_masterproblem, NT, ND, NW, NS, loads, winds)
     # add_generator_power_constraints!(scuc_masterproblem, NT, NG, NS, units)
     # add_reserve_constraints!(scuc_masterproblem, NT, NG, NC, NS, units, loads, winds, config_param)
@@ -110,7 +94,8 @@ function bd_masterfunction(
     master_cons = build_constraints(; (f => all_constraints_dict[Symbol("key_", f)] for f in fields)...)
 
     # NOTE - save the reformated constraints in a dictionary for easy access
-    all_constr_lessthan_sets, all_constr_greaterthan_sets, all_constr_equalto_sets = reorganize_constraints_sets(all_constraints_dict)
+    all_constr_lessthan_sets, all_constr_greaterthan_sets,
+    all_constr_equalto_sets = reorganize_constraints_sets(all_constraints_dict)
     master_reformat_cons = SCUCModel_reformat_constraints(all_constr_equalto_sets, all_constr_greaterthan_sets, all_constr_lessthan_sets)
 
     # all_reorginzed_constraints_dict = Dict{Symbol, Any}()
@@ -127,12 +112,8 @@ function bd_masterfunction(
 
     # NOTE - save all scuc model components in struct! SCUC_model
     master_scuc_struct = SCUC_Model(
-        scuc_masterproblem::Model,
-        master_vars::SCUCModel_decision_variables,
-        master_obj::SCUCModel_objective_function,
-        master_cons::SCUCModel_constraints,
-        master_reformat_cons::SCUCModel_reformat_constraints,
-    )
+        scuc_masterproblem::Model, master_vars::SCUCModel_decision_variables, master_obj::SCUCModel_objective_function,
+        master_cons::SCUCModel_constraints, master_reformat_cons::SCUCModel_reformat_constraints)
 
     return scuc_masterproblem, master_scuc_struct
 end
@@ -140,7 +121,8 @@ end
 """Canonical BlueStyle alias for `bd_masterfunction` (标准命名入口: 构建 Benders 主问题)."""
 const build_benders_master = bd_masterfunction
 
-function add_master_storage_binary_constraints!(scuc_masterproblem::Model, NT::Int64, NC::Int64, NS::Int64, config_param::config)
+function add_master_storage_binary_constraints!(
+        scuc_masterproblem::Model, NT::Int64, NC::Int64, NS::Int64, config_param::config)
     if config_param.consider_bess == 0 || NC == 0
         return nothing
     end
@@ -149,60 +131,45 @@ function add_master_storage_binary_constraints!(scuc_masterproblem::Model, NT::I
     α = scuc_masterproblem[:α]
     β = scuc_masterproblem[:β]
 
-    exclusion = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC, t = 1:NT], κ⁺[(s - 1) * NC + c, t] + κ⁻[(s - 1) * NC + c, t] <= 1)
-    start_logic = @constraint(
-        scuc_masterproblem,
-        [s = 1:NS, c = 1:NC, t = 1:NT],
-        α[(s - 1) * NC + c, t] >= κ⁺[(s - 1) * NC + c, t] - ((t == 1) ? 0 : κ⁺[(s - 1) * NC + c, t - 1])
-    )
-    stop_logic = @constraint(
-        scuc_masterproblem,
-        [s = 1:NS, c = 1:NC, t = 1:NT],
-        β[(s - 1) * NC + c, t] >= ((t == 1) ? 0 : κ⁺[(s - 1) * NC + c, t - 1]) - κ⁺[(s - 1) * NC + c, t]
-    )
-    start_state_upper = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC, t = 1:NT], α[(s - 1) * NC + c, t] <= κ⁺[(s - 1) * NC + c, t])
-    start_prev_upper =
-        @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC, t = 1:NT], α[(s - 1) * NC + c, t] <= (t == 1 ? 1 : 1 - κ⁺[(s - 1) * NC + c, t - 1]))
-    stop_prev_upper =
-        @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC, t = 1:NT], β[(s - 1) * NC + c, t] <= (t == 1 ? 0 : κ⁺[(s - 1) * NC + c, t - 1]))
-    stop_state_upper = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC, t = 1:NT], β[(s - 1) * NC + c, t] <= 1 - κ⁺[(s - 1) * NC + c, t])
-    start_cycle_limit = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC], sum(α[(s - 1) * NC + c, t] for t in 1:NT) <= 5)
-    stop_cycle_limit = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC], sum(β[(s - 1) * NC + c, t] for t in 1:NT) <= 5)
+    exclusion = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC, t = 1:NT],
+        κ⁺[(s - 1) * NC + c, t] + κ⁻[(s - 1) * NC + c, t] <= 1)
+    start_logic = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC, t = 1:NT],
+        α[(s - 1) * NC + c, t] >= κ⁺[(s - 1) * NC + c, t] - ((t == 1) ? 0 : κ⁺[(s - 1) * NC + c, t - 1]))
+    stop_logic = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC, t = 1:NT],
+        β[(s - 1) * NC + c, t] >= ((t == 1) ? 0 : κ⁺[(s - 1) * NC + c, t - 1]) - κ⁺[(s - 1) * NC + c, t])
+    start_state_upper = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC, t = 1:NT],
+        α[(s - 1) * NC + c, t] <= κ⁺[(s - 1) * NC + c, t])
+    start_prev_upper = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC, t = 1:NT],
+        α[(s - 1) * NC + c, t] <= (t == 1 ? 1 : 1 - κ⁺[(s - 1) * NC + c, t - 1]))
+    stop_prev_upper = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC, t = 1:NT],
+        β[(s - 1) * NC + c, t] <= (t == 1 ? 0 : κ⁺[(s - 1) * NC + c, t - 1]))
+    stop_state_upper = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC, t = 1:NT],
+        β[(s - 1) * NC + c, t] <= 1 - κ⁺[(s - 1) * NC + c, t])
+    start_cycle_limit = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC],
+        sum(α[(s - 1) * NC + c, t] for t in 1:NT) <= 5)
+    stop_cycle_limit = @constraint(scuc_masterproblem, [s = 1:NS, c = 1:NC],
+        sum(β[(s - 1) * NC + c, t] for t in 1:NT) <= 5)
 
     println("\t constraints: master storage binary logic\t\t\t\t done")
-    return (
-        exclusion = exclusion,
-        start_logic = start_logic,
-        stop_logic = stop_logic,
-        start_state_upper = start_state_upper,
-        start_prev_upper = start_prev_upper,
-        stop_prev_upper = stop_prev_upper,
-        stop_state_upper = stop_state_upper,
-        start_cycle_limit = start_cycle_limit,
-        stop_cycle_limit = stop_cycle_limit,
-    )
+    return (exclusion = exclusion, start_logic = start_logic, stop_logic = stop_logic,
+        start_state_upper = start_state_upper, start_prev_upper = start_prev_upper,
+        stop_prev_upper = stop_prev_upper, stop_state_upper = stop_state_upper,
+        start_cycle_limit = start_cycle_limit, stop_cycle_limit = stop_cycle_limit)
 end
 
 function add_master_supply_adequacy_constraints!(
-    scuc_masterproblem::Model,
-    NT::Int64,
-    NG::Int64,
-    ND::Int64,
-    NW::Int64,
-    units::unit,
-    loads::load,
-    winds::wind;
-    storages = nothing,
-    NC::Int64 = 0,
-    NS::Int64 = 1,
-    consider_bess::Int64 = 0,
-)
+        scuc_masterproblem::Model, NT::Int64, NG::Int64, ND::Int64, NW::Int64, units::unit, loads::load,
+        winds::wind; storages = nothing, NC::Int64 = 0, NS::Int64 = 1, consider_bess::Int64 = 0)
     x = scuc_masterproblem[:x]
     wind_capacity = isempty(winds.p_max) ? 0.0 : sum(winds.p_max[:, 1])
     conservative_wind = [minimum(winds.scenarios_curve[:, t]) * wind_capacity for t in 1:NT]
     demand = [ND == 0 ? 0.0 : sum(loads.load_curve[d, t] for d in 1:ND) for t in 1:NT]
     max_fleet_pmax = sum(units.p_max[:, 1])
-    use_bess = consider_bess == 1 && NC > 0 && storages !== nothing && !isempty(storages.p⁻) && haskey(JuMP.object_dictionary(scuc_masterproblem), :κ⁻)
+    use_bess = consider_bess == 1 &&
+               NC > 0 &&
+               storages !== nothing &&
+               !isempty(storages.p⁻) &&
+               haskey(JuMP.object_dictionary(scuc_masterproblem), :κ⁻)
     max_bess_discharge = use_bess ? sum(storages.p⁻; init = 0.0) : 0.0
     if any(t -> max_fleet_pmax + max_bess_discharge + conservative_wind[t] < demand[t], 1:NT)
         return nothing
@@ -210,40 +177,27 @@ function add_master_supply_adequacy_constraints!(
 
     if use_bess
         κ⁻ = scuc_masterproblem[:κ⁻]
-        supply_adequacy = @constraint(
-            scuc_masterproblem,
-            [s = 1:NS, t = 1:NT],
+        supply_adequacy = @constraint(scuc_masterproblem, [s = 1:NS, t = 1:NT],
             sum(units.p_max[g, 1] * x[g, t] for g in 1:NG) +
             sum(storages.p⁻[c] * κ⁻[(s - 1) * NC + c, t] for c in 1:NC) +
-            conservative_wind[t] >= demand[t]
-        )
-        reserve_adequacy = @constraint(
-            scuc_masterproblem,
-            [s = 1:NS, i = 1:NG, t = 1:NT],
+            conservative_wind[t] >= demand[t])
+        reserve_adequacy = @constraint(scuc_masterproblem, [s = 1:NS, i = 1:NG, t = 1:NT],
             sum(units.p_max[g, 1] * x[g, t] for g in 1:NG) +
             sum(storages.p⁻[c] * κ⁻[(s - 1) * NC + c, t] for c in 1:NC) +
-            conservative_wind[t] >= demand[t] + 0.5 * units.p_max[i, 1] * x[i, t]
-        )
+            conservative_wind[t] >= demand[t] + 0.5 * units.p_max[i, 1] * x[i, t])
     else
-        supply_adequacy = @constraint(scuc_masterproblem, [t = 1:NT], sum(units.p_max[g, 1] * x[g, t] for g in 1:NG) + conservative_wind[t] >= demand[t])
-        reserve_adequacy = @constraint(
-            scuc_masterproblem,
-            [i = 1:NG, t = 1:NT],
-            sum(units.p_max[g, 1] * x[g, t] for g in 1:NG) + conservative_wind[t] >= demand[t] + 0.5 * units.p_max[i, 1] * x[i, t]
-        )
+        supply_adequacy = @constraint(scuc_masterproblem, [t = 1:NT],
+            sum(units.p_max[g, 1] * x[g, t] for g in 1:NG) + conservative_wind[t] >= demand[t])
+        reserve_adequacy = @constraint(scuc_masterproblem, [i = 1:NG, t = 1:NT],
+            sum(units.p_max[g, 1] * x[g, t] for g in 1:NG) + conservative_wind[t] >=
+            demand[t] + 0.5 * units.p_max[i, 1] * x[i, t])
     end
     println("\t constraints: master supply adequacy cuts\t\t\t\t done")
     return (supply = supply_adequacy, reserve = reserve_adequacy)
 end
 
-function add_master_frequency_feasibility_cuts!(
-    scuc_masterproblem::Model,
-    NT::Int64,
-    NG::Int64,
-    units::unit,
-    config_param::config;
-    Δp_contingency::Real = maximum(units.p_max),
-)
+function add_master_frequency_feasibility_cuts!(scuc_masterproblem::Model, NT::Int64, NG::Int64, units::unit,
+        config_param::config; Δp_contingency::Real = maximum(units.p_max))
     if config_param.consider_frequency_control == 0 || !haskey(JuMP.object_dictionary(scuc_masterproblem), :x)
         return nothing
     end
@@ -269,14 +223,10 @@ function add_master_frequency_feasibility_cuts!(
     end
 
     # 2) System QSS headroom + damping >= contingency
-    qss_headroom = @constraint(
-        scuc_masterproblem,
-        [t = 1:NT],
-        sum(
-            (max(0.0, safe_frequency_coeff(units.p_max, i) - safe_frequency_coeff(units.p_min, i)) +
-             safe_frequency_coeff(units.Dg, i) * safe_frequency_coeff(units.p_max, i) * damping_pu) * x[i, t] for i in 1:NG
-        ) >= qss_contingency
-    )
+    qss_headroom = @constraint(scuc_masterproblem, [t = 1:NT],
+        sum((max(0.0, safe_frequency_coeff(units.p_max, i) - safe_frequency_coeff(units.p_min, i)) +
+             safe_frequency_coeff(units.Dg, i) * safe_frequency_coeff(units.p_max, i) * damping_pu) * x[i, t]
+        for i in 1:NG) >= qss_contingency)
     println("\t constraints: master frequency reserve feasibility cuts\t\t done")
     return (sfr_unit_feas = sfr_unit_feas, qss_headroom = qss_headroom)
 end
@@ -336,14 +286,8 @@ Exploit the commitment-only, monotone structure of frequency security constraint
 2. Mandatory critical-unit & minimal cover logic cuts: `sum(x[i, t] for i in cover) >= 1` for all `t`.
 """
 function add_master_frequency_logic_cuts!(
-    scuc_masterproblem::Model,
-    NT::Int64,
-    NG::Int64,
-    units::unit,
-    config_param::config;
-    winds = nothing,
-    Δp_contingency::Real = maximum(units.p_max),
-)
+        scuc_masterproblem::Model, NT::Int64, NG::Int64, units::unit, config_param::config;
+        winds = nothing, Δp_contingency::Real = maximum(units.p_max))
     if config_param.consider_frequency_control == 0 ||
        !haskey(JuMP.object_dictionary(scuc_masterproblem), :x) ||
        !uc_env_bool("BENDERS_ENABLE_FREQUENCY_LOGIC_CUTS", true)
@@ -360,15 +304,10 @@ function add_master_frequency_logic_cuts!(
     inertia_weights = [2.0 * safe_frequency_coeff(units.Hg, i) * safe_frequency_coeff(units.p_max, i) for i in 1:NG]
     rocof_req = max(0.0, contingency * f0_hz / max(rocof_limit, eps(Float64)) - wind_support.inertia)
 
-    qss_weights = [
-        max(0.0, safe_frequency_coeff(units.p_max, i) - safe_frequency_coeff(units.p_min, i)) +
-        safe_frequency_coeff(units.Dg, i) * safe_frequency_coeff(units.p_max, i) * damping_pu for i in 1:NG
-    ]
+    qss_weights = [max(0.0, safe_frequency_coeff(units.p_max, i) - safe_frequency_coeff(units.p_min, i)) +
+                   safe_frequency_coeff(units.Dg, i) * safe_frequency_coeff(units.p_max, i) * damping_pu for i in 1:NG]
 
-    k_min = max(
-        _min_cardinality_for_threshold(inertia_weights, rocof_req),
-        _min_cardinality_for_threshold(qss_weights, contingency),
-    )
+    k_min = max(_min_cardinality_for_threshold(inertia_weights, rocof_req), _min_cardinality_for_threshold(qss_weights, contingency))
 
     covers = Set{BitVector}()
     _collect_cover_logic_masks!(covers, inertia_weights, rocof_req)
@@ -476,7 +415,8 @@ end
 
 Defines the master problem's objective function (minimizing startup/shutdown costs + the recourse cost θ).
 """
-function set_masterproblem_objective_economic!(scuc_masterproblem::Model, NT, NG, ND, NW, NS, units, config_param, scenarios_prob)
+function set_masterproblem_objective_economic!(
+        scuc_masterproblem::Model, NT, NG, ND, NW, NS, units, config_param, scenarios_prob)
     # Economic parameters
     c₀ = config_param.coal_price  # Reference fuel/coal price factor
 
@@ -502,7 +442,8 @@ function set_masterproblem_objective_economic!(scuc_masterproblem::Model, NT, NG
     # 	Min,
     # 	sum(sum(su₀[i, t] + sd₀[i, t] for i in 1:NG) for t in 1:NT) + pₛ * c₀ * sum(sum(sum(θ[((s - 1) * NG + 1):(s * NG), t] for t in 1:NT) for s in 1:NS)))
     recourse_approx = config_param.consider_multi_cuts == 1 ? sum(θ[s] for s in 1:NS) : θ
-    obj = @objective(scuc_masterproblem, Min, sum(sum(su₀[i, t] + sd₀[i, t] for i in 1:NG) for t in 1:NT) + recourse_approx)
+    obj = @objective(scuc_masterproblem, Min,
+        sum(sum(su₀[i, t] + sd₀[i, t] for i in 1:NG) for t in 1:NT) + recourse_approx)
 
     println("\t MILP_type objective_function \t\t\t\t\t\t done")
     return scuc_masterproblem, obj

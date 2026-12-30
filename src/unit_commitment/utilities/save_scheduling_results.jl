@@ -49,17 +49,8 @@ function save_details_scheduled_results(config_param, results; winds = nothing, 
     # Save the balance results
     # Save the balance results (only if optimization succeeded)
     if results !== nothing && bench_p₀ !== nothing # Check if variables are valid
-        savebalance_result(
-            bench_p₀,
-            bench_pᵨ,
-            bench_pᵩ,
-            bench_pss_charge_p⁺,
-            bench_pss_charge_p⁻,
-            1;
-            config_param = config_param,
-            winds = winds,
-            output_dir = output_dir,
-        )
+        savebalance_result(bench_p₀, bench_pᵨ, bench_pᵩ, bench_pss_charge_p⁺, bench_pss_charge_p⁻,
+            1; config_param = config_param, winds = winds, output_dir = output_dir)
     else
         println("Skipping saving results due to optimization failure.")
     end
@@ -67,49 +58,19 @@ end
 
 #LINK -  save the main results as .txt file
 function save_UCresults(
-    x₀, bench_x₀, p₀, pᵨ, pᵩ, seq_sr⁺, seq_sr⁻,
-    pss_charge_p⁺, pss_charge_p⁻,
-    su_cost, sd_cost, prod_cost, cost_sr⁺, cost_sr⁻,
-    bench_p₀, bench_pᵨ, bench_pᵩ, bench_seq_sr⁺, bench_seq_sr⁻, bench_pss_charge_p⁺, bench_pss_charge_p⁻, bench_su_cost, bench_sd_cost, bench_prod_cost, bench_cost_sr⁺, bench_cost_sr⁻,
-    NT, NG, ND, NW, units, winds,
-)
+        x₀, bench_x₀, p₀, pᵨ, pᵩ, seq_sr⁺, seq_sr⁻, pss_charge_p⁺, pss_charge_p⁻, su_cost, sd_cost, prod_cost, cost_sr⁺,
+        cost_sr⁻, bench_p₀, bench_pᵨ, bench_pᵩ, bench_seq_sr⁺, bench_seq_sr⁻, bench_pss_charge_p⁺, bench_pss_charge_p⁻,
+        bench_su_cost, bench_sd_cost, bench_prod_cost, bench_cost_sr⁺, bench_cost_sr⁻, NT, NG, ND, NW, units, winds)
     output_path = joinpath(uc_output_dir(), "bench", "mydata_1.jld")
     mkpath(dirname(output_path))
     return save(
-        output_path,
-        "x₀", x₀,
-        "p₀", p₀,
-        "pᵨ", pᵨ,
-        "pᵩ", pᵩ,
-        "seq_sr⁺", seq_sr⁺,
-        "seq_sr⁻", seq_sr⁻,
-        "pss_charge_p⁺", pss_charge_p⁺,
-        "pss_charge_p⁻", pss_charge_p⁻,
-        "su_cost", su_cost,
-        "sd_cost", sd_cost,
-        "prod_cost", prod_cost,
-        "cost_sr⁺", cost_sr⁺,
-        "cost_sr⁻", cost_sr⁻,
-        "NT", NT,
-        "NG", NG,
-        "ND", ND,
-        "NW", NW,
-        "winds", winds,
-        "units", units,
-        "bench_x₀", bench_x₀,
-        "bench_p₀", bench_p₀,
-        "bench_pᵨ", bench_pᵨ,
-        "bench_pᵩ", bench_pᵩ,
-        "bench_seq_sr⁺", bench_seq_sr⁺,
-        "bench_seq_sr⁻", bench_seq_sr⁻,
-        "bench_pss_charge_p⁺", bench_pss_charge_p⁺,
-        "bench_pss_charge_p⁻", bench_pss_charge_p⁻,
-        "bench_su_cost", bench_su_cost,
-        "bench_sd_cost", bench_sd_cost,
-        "bench_prod_cost", bench_prod_cost,
-        "bench_cost_sr⁺", bench_cost_sr⁺,
-        "bench_cost_sr⁻", bench_cost_sr⁻,
-    )
+        output_path, "x₀", x₀, "p₀", p₀, "pᵨ", pᵨ, "pᵩ", pᵩ, "seq_sr⁺", seq_sr⁺, "seq_sr⁻", seq_sr⁻, "pss_charge_p⁺",
+        pss_charge_p⁺, "pss_charge_p⁻", pss_charge_p⁻, "su_cost", su_cost, "sd_cost", sd_cost, "prod_cost",
+        prod_cost, "cost_sr⁺", cost_sr⁺, "cost_sr⁻", cost_sr⁻, "NT", NT, "NG", NG, "ND", ND, "NW", NW, "winds",
+        winds, "units", units, "bench_x₀", bench_x₀, "bench_p₀", bench_p₀, "bench_pᵨ", bench_pᵨ, "bench_pᵩ", bench_pᵩ,
+        "bench_seq_sr⁺", bench_seq_sr⁺, "bench_seq_sr⁻", bench_seq_sr⁻, "bench_pss_charge_p⁺", bench_pss_charge_p⁺,
+        "bench_pss_charge_p⁻", bench_pss_charge_p⁻, "bench_su_cost", bench_su_cost, "bench_sd_cost", bench_sd_cost,
+        "bench_prod_cost", bench_prod_cost, "bench_cost_sr⁺", bench_cost_sr⁺, "bench_cost_sr⁻", bench_cost_sr⁻)
 end
 
 function read_UCresults(output_path::AbstractString = joinpath(uc_output_dir(), "bench", "mydata_1.jld"))
@@ -117,18 +78,8 @@ function read_UCresults(output_path::AbstractString = joinpath(uc_output_dir(), 
     return JLD2.load(output_path)
 end
 
-function savebalance_result(
-    bench_p₀,
-    bench_pᵨ,
-    bench_pᵩ,
-    bench_pss_charge_p⁺,
-    bench_pss_charge_p⁻,
-    flag;
-    config_param = nothing,
-    winds = nothing,
-    output_dir = nothing,
-    scenario_index::Int = 1,
-)
+function savebalance_result(bench_p₀, bench_pᵨ, bench_pᵩ, bench_pss_charge_p⁺, bench_pss_charge_p⁻, flag;
+        config_param = nothing, winds = nothing, output_dir = nothing, scenario_index::Int = 1)
     nt = size(bench_p₀, 2)
     ns = (winds !== nothing && hasproperty(winds, :scenarios_nums)) ? max(1, Int(winds.scenarios_nums)) : 1
     s = clamp(scenario_index, 1, ns)

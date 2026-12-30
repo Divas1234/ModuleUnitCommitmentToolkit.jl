@@ -49,19 +49,8 @@ println("legacy compatibility values = ", length(legacy_values))
 # Low-level Benders solving still requires models and dimensions in the algorithm signature.
 # The named object improves setup readability and compatibility migration.
 result = withenv("BENDERS_MAX_ITERATIONS" => MAX_ITERATIONS, "BENDERS_PARALLEL_SUBPROBLEMS" => "0") do
-    return multiple_benders_decomposition_scuc(
-        master_model,
-        sub_model,
-        master_struct,
-        batch_subproblems,
-        winds,
-        config_param,
-        NG,
-        NT,
-        length(winds.index),
-        ND,
-        NL,
-    )
+    return multiple_benders_decomposition_scuc(master_model, sub_model, master_struct, batch_subproblems,
+        winds, config_param, NG, NT, length(winds.index), ND, NL)
 end
 
 println("status      = ", result.status)

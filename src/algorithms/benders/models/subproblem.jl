@@ -51,49 +51,16 @@ end
 if isdefined(@__MODULE__, :UCProblemData)
     function bd_subfunction(data::UCProblemData; scenarios_prob::Float64 = 1.0 / max(1, data.NS))
         return bd_subfunction(
-            data.NT,
-            data.NB,
-            data.NL,
-            data.NG,
-            data.ND,
-            data.NC,
-            data.ND2,
-            data.NS,
-            data.NW,
-            data.units,
-            data.winds,
-            data.loads,
-            data.lines,
-            data.data_centers,
-            data.storages,
-            scenarios_prob,
-            data.config_param,
-        )
+            data.NT, data.NB, data.NL, data.NG, data.ND, data.NC, data.ND2, data.NS, data.NW, data.units,
+            data.winds, data.loads, data.lines, data.data_centers, data.storages, scenarios_prob, data.config_param)
     end
 
-    bd_subfunction(data::UCProblemData, scenarios_prob::Float64) =
-        bd_subfunction(data; scenarios_prob = scenarios_prob)
+    bd_subfunction(data::UCProblemData, scenarios_prob::Float64) = bd_subfunction(data; scenarios_prob = scenarios_prob)
 end
 
-function bd_subfunction(
-    NT::Int64,
-    NB::Int64,
-    NL::Int64,
-    NG::Int64,
-    ND::Int64,
-    NC::Int64,
-    ND2::Int64,
-    NS::Int64,
-    NW::Int64,
-    units::unit,
-    winds::wind,
-    loads::load,
-    lines::transmissionline,
-    data_centers::DataCenters,
-    psses::pss,
-    scenarios_prob::Float64,
-    config_param::config,
-)
+function bd_subfunction(NT::Int64, NB::Int64, NL::Int64, NG::Int64, ND::Int64, NC::Int64, ND2::Int64,
+        NS::Int64, NW::Int64, units::unit, winds::wind, loads::load, lines::transmissionline,
+        data_centers::DataCenters, psses::pss, scenarios_prob::Float64, config_param::config)
     println("Initializing Benders Subproblem (Recourse) construction...")
     _validate_benders_subproblem_dims(NT, NG, ND, NW, NS, scenarios_prob; NB = NB, NC = NC, ND2 = ND2)
 
@@ -106,17 +73,20 @@ function bd_subfunction(
     # 	scuc_subproblem, NT, NG, ND, NC, ND2, NS, NW, config_param
     # )
 
-    scuc_subproblem, x, u, v, pg₀, pgₖ, sr⁺, sr⁻, Δpd, Δpw, κ⁺, κ⁻, pc⁺, pc⁻, qc, pss_sumchargeenergy, α, β =
-        define_subproblem_decision_variables!(scuc_subproblem, NT, NG, ND, NC, ND2, NS, NW, config_param)
+    scuc_subproblem, x, u, v, pg₀, pgₖ, sr⁺, sr⁻, Δpd, Δpw, κ⁺, κ⁻, pc⁺, pc⁻, qc,
+    pss_sumchargeenergy, α, β = define_subproblem_decision_variables!(
+        scuc_subproblem, NT, NG, ND, NC, ND2, NS, NW, config_param)
     θ = Matrix{VariableRef}(undef, 0, 0)
 
     # NOTE - save the decision variables in a dictionary for easy access
     # sub_vars = SCUCModel_decision_variables(u, x, v, su₀, sd₀, pg₀, pgₖ, sr⁺, sr⁻, Δpd, Δpw, κ⁺, κ⁻, pc⁺, pc⁻, qc, pss_sumchargeenergy, α, β,θ)
     # sub_vars = build_decision_variables(; u, x, v, su₀, sd₀, pg₀, pgₖ, sr⁺, sr⁻, Δpd, Δpw, κ⁺, κ⁻, pc⁺, pc⁻, qc, pss_sumchargeenergy, α, β, θ)
-    sub_vars = build_decision_variables(; x, u, v, pg₀, pgₖ, sr⁺, sr⁻, Δpd, Δpw, κ⁺, κ⁻, pc⁺, pc⁻, qc, pss_sumchargeenergy, α, β, θ)
+    sub_vars = build_decision_variables(;
+        x, u, v, pg₀, pgₖ, sr⁺, sr⁻, Δpd, Δpw, κ⁺, κ⁻, pc⁺, pc⁻, qc, pss_sumchargeenergy, α, β, θ)
 
     # Set the objective function
-    scuc_subproblem, obj = set_subproblem_objective_economic!(scuc_subproblem, NT, NG, ND, NW, NS, units, config_param, scenarios_prob)
+    scuc_subproblem, obj = set_subproblem_objective_economic!(
+        scuc_subproblem, NT, NG, ND, NW, NS, units, config_param, scenarios_prob)
     # @show typeof(obj)
     # NOTE - save the objective function in a dictionary for easy access
     sub_obj = SCUCModel_objective_function(obj)
@@ -134,39 +104,27 @@ function bd_subfunction(
 
     # Add constraints using the unified modular activator
     constrs = apply_scuc_constraints!(
-        scuc_subproblem,
-        NT,
-        NB,
-        NL,
-        NG,
-        ND,
-        NC,
-        ND2,
-        NS_copy,
-        NW,
-        units,
-        loads,
-        winds,
-        lines,
-        data_centers,
-        psses,
-        config_param,
-        onoffinit,
-        gsdf,
-        contingency_size;
-        include_unit_operation = false,
-        include_binary_logic_for_storage = false,
-        include_frequency_constraints = false,
-    )
+        scuc_subproblem, NT, NB, NL, NG, ND, NC, ND2, NS_copy, NW, units, loads, winds, lines, data_centers,
+        psses, config_param, onoffinit, gsdf, contingency_size; include_unit_operation = false,
+        include_binary_logic_for_storage = false, include_frequency_constraints = false)
 
-    _winds_curt_constr, _loads_curt_const = constrs.curtailment === nothing ? (Any[], Any[]) : (constrs.curtailment[2], constrs.curtailment[3])
+    _winds_curt_constr, _loads_curt_const = if constrs.curtailment === nothing
+        (Any[], Any[])
+    else
+        (constrs.curtailment[2], constrs.curtailment[3])
+    end
     _units_minpower_constr, _units_maxpower_constr = constrs.generator_power[2], constrs.generator_power[3]
     _sys_upreserve_constr, _sys_down_reserve_constr = constrs.reserve[2], constrs.reserve[3]
     _sys_balance_constr = constrs.power_balance[2]
     _units_upramp_constr, _units_downramp_constr = constrs.ramp[2], constrs.ramp[3]
-    _units_pwlpower_sum_constr, _units_pwlblock_upbound_constr, _units_pwlblock_dwbound_constr = constrs.pwl[2], constrs.pwl[3], constrs.pwl[4]
-    _transmissionline_powerflow_upbound_constr, _transmissionline_powerflow_downbound_constr =
-        constrs.transmission === nothing ? (Any[], Any[]) : (constrs.transmission[2], constrs.transmission[3])
+    _units_pwlpower_sum_constr, _units_pwlblock_upbound_constr, _units_pwlblock_dwbound_constr = constrs.pwl[2],
+    constrs.pwl[3], constrs.pwl[4]
+    _transmissionline_powerflow_upbound_constr,
+    _transmissionline_powerflow_downbound_constr = if constrs.transmission === nothing
+        (Any[], Any[])
+    else
+        (constrs.transmission[2], constrs.transmission[3])
+    end
 
     # Second-stage frequency reserve constraints (QSS & SFR/FCR) couple sr⁺ with fixed x;
     # first-stage x-only frequency constraints (RoCoF, H-D cuts / affine nadir) live in master.
@@ -181,11 +139,10 @@ function bd_subfunction(
         nadir_limit_hz = frequency_env_float("FREQUENCY_NADIR_LIMIT_HZ", qss_limit_hz)
         fcr_threshold = frequency_env_float("FREQUENCY_FCR_THRESHOLD", 0.025)
         qss_contingency = frequency_contingency_size(units, contingency_size)
-        _freq_qss_constr = add_qss_frequency_constraints!(
-            scuc_subproblem, NT, NG, NS_copy, units, x_sub, qss_limit_hz;
-            contingency = qss_contingency, f0_hz = frequency_base_hz,
-        )
-        _freq_sfr_constr = add_sfr_reserve_constraints!(scuc_subproblem, NT, NG, NS_copy, units, x_sub, max(nadir_limit_hz, eps(Float64)), fcr_threshold)
+        _freq_qss_constr = add_qss_frequency_constraints!(scuc_subproblem, NT, NG, NS_copy, units, x_sub, qss_limit_hz;
+            contingency = qss_contingency, f0_hz = frequency_base_hz)
+        _freq_sfr_constr = add_sfr_reserve_constraints!(
+            scuc_subproblem, NT, NG, NS_copy, units, x_sub, max(nadir_limit_hz, eps(Float64)), fcr_threshold)
     end
     # @show model_summary(scuc_subproblem)
 
@@ -207,12 +164,26 @@ function bd_subfunction(
     # all_constraints_dict[:key_units_shutdown_cost_constr] = vec(collect(Iterators.flatten(_units_shutdown_cost_constr.data)))
 
     # DEBUG - Helper
-    all_constraints_dict[:key_winds_curt_constr] = isempty(_winds_curt_constr) ? ConstraintRef[] : vec(collect(Iterators.flatten(_winds_curt_constr)))
-    all_constraints_dict[:key_loads_curt_constr] = isempty(_loads_curt_const) ? ConstraintRef[] : vec(collect(Iterators.flatten(_loads_curt_const)))
-    all_constraints_dict[:key_transmissionline_powerflow_upbound_constr] =
-        isempty(_transmissionline_powerflow_upbound_constr) ? ConstraintRef[] : vec(vcat(_transmissionline_powerflow_upbound_constr...))
-    all_constraints_dict[:key_transmissionline_powerflow_downbound_constr] =
-        isempty(_transmissionline_powerflow_downbound_constr) ? ConstraintRef[] : vec(vcat(_transmissionline_powerflow_downbound_constr...))
+    all_constraints_dict[:key_winds_curt_constr] = if isempty(_winds_curt_constr)
+        ConstraintRef[]
+    else
+        vec(collect(Iterators.flatten(_winds_curt_constr)))
+    end
+    all_constraints_dict[:key_loads_curt_constr] = if isempty(_loads_curt_const)
+        ConstraintRef[]
+    else
+        vec(collect(Iterators.flatten(_loads_curt_const)))
+    end
+    all_constraints_dict[:key_transmissionline_powerflow_upbound_constr] = if isempty(_transmissionline_powerflow_upbound_constr)
+        ConstraintRef[]
+    else
+        vec(vcat(_transmissionline_powerflow_upbound_constr...))
+    end
+    all_constraints_dict[:key_transmissionline_powerflow_downbound_constr] = if isempty(_transmissionline_powerflow_downbound_constr)
+        ConstraintRef[]
+    else
+        vec(vcat(_transmissionline_powerflow_downbound_constr...))
+    end
     all_constraints_dict[:key_sys_down_reserve_constr] = vec(_sys_down_reserve_constr)
     all_constraints_dict[:key_units_minpower_constr] = vec(collect(Iterators.flatten(_units_minpower_constr)))
     all_constraints_dict[:key_units_maxpower_constr] = vec(collect(Iterators.flatten(_units_maxpower_constr)))
@@ -230,21 +201,20 @@ function bd_subfunction(
         all_constraints_dict[:key_freq_sfr_constr] = vec(_freq_sfr_constr)
     end
     valid_struct_fields = Set(fieldnames(SCUCModel_constraints))
-    fields = [Symbol(string(k)[5:end]) for k in keys(all_constraints_dict) if startswith(string(k), "key_") && Symbol(string(k)[5:end]) in valid_struct_fields]
+    fields = [Symbol(string(k)[5:end])
+              for k in keys(all_constraints_dict)
+              if startswith(string(k), "key_") && Symbol(string(k)[5:end]) in valid_struct_fields]
     sub_cons = build_constraints(; (f => all_constraints_dict[Symbol("key_", f)] for f in fields)...)
 
     # NOTE - save the reformated constraints in a dictionary for easy access
-    all_constr_lessthan_sets, all_constr_greaterthan_sets, all_constr_equalto_sets = reorganize_constraints_sets(all_constraints_dict)
+    all_constr_lessthan_sets, all_constr_greaterthan_sets,
+    all_constr_equalto_sets = reorganize_constraints_sets(all_constraints_dict)
     sub_reformat_cons = SCUCModel_reformat_constraints(all_constr_equalto_sets, all_constr_greaterthan_sets, all_constr_lessthan_sets)
 
     # NOTE - save all scuc model components in struct! SCUC_model
     sub_scuc_struct = SCUC_Model(
-        scuc_subproblem::Model,
-        sub_vars::SCUCModel_decision_variables,
-        sub_obj::SCUCModel_objective_function,
-        sub_cons::SCUCModel_constraints,
-        sub_reformat_cons::SCUCModel_reformat_constraints,
-    )
+        scuc_subproblem::Model, sub_vars::SCUCModel_decision_variables, sub_obj::SCUCModel_objective_function,
+        sub_cons::SCUCModel_constraints, sub_reformat_cons::SCUCModel_reformat_constraints)
 
     return scuc_subproblem, sub_scuc_struct
 end
@@ -260,14 +230,16 @@ function flatten_constraint_refs(constr)
 end
 
 function get_reorganize_constraints_struct(all_constraints_dict) #depreated
-    all_constr_lessthan_sets, all_constr_greaterthan_sets, all_constr_equalto_sets = reorganize_constraints_sets(all_constraints_dict)
+    all_constr_lessthan_sets, all_constr_greaterthan_sets,
+    all_constr_equalto_sets = reorganize_constraints_sets(all_constraints_dict)
 
     all_reorginzed_constraints_dict = Dict{Symbol, Dict{Symbol, Any}}()
     all_reorginzed_constraints_dict[:LessThan] = collect(Iterators.flatten(all_constr_lessthan_sets))
     all_reorginzed_constraints_dict[:GreaterThan] = collect(Iterators.flatten(all_constr_greaterthan_sets))
     all_reorginzed_constraints_dict[:EqualTo] = collect(Iterators.flatten(all_constr_equalto_sets))
 
-    sub_reformat_cons = SCUCModel_reformat_constraints([vec(all_reorginzed_constraints_dict[key]) for key in [:EqualTo, :GreaterThan, :LessThan]]...)
+    sub_reformat_cons = SCUCModel_reformat_constraints([vec(all_reorginzed_constraints_dict[key])
+                                                        for key in [:EqualTo, :GreaterThan, :LessThan]]...,)
     return sub_reformat_cons
 end
 
@@ -296,17 +268,8 @@ end
 	the master problem during the cut generation phase.
 """
 
-function define_subproblem_decision_variables!(
-    scuc_subproblem::Model,
-    NT::Int64,
-    NG::Int64,
-    ND::Int64,
-    NC::Int64,
-    ND2::Int64,
-    NS::Int64,
-    NW::Int64,
-    config_param::config,
-)
+function define_subproblem_decision_variables!(scuc_subproblem::Model, NT::Int64, NG::Int64, ND::Int64,
+        NC::Int64, ND2::Int64, NS::Int64, NW::Int64, config_param::config)
     # Multi-cut mode solves one scenario per cloned subproblem; single-cut mode
     # keeps the aggregated stochastic recourse model.
     NS_copy = (config_param.consider_multi_cuts == 1) ? Int64(1) : NS
@@ -348,10 +311,8 @@ function define_subproblem_decision_variables!(
         @variable(scuc_subproblem, 0 <= β[1:(NS_copy * NC), 1:NT] <= 1)
     else
         κ⁺, κ⁻, pc⁺, pc⁻, qc = Matrix{VariableRef}(undef, 0, 0),
-        Matrix{VariableRef}(undef, 0, 0),
-        Matrix{VariableRef}(undef, 0, 0),
-        Matrix{VariableRef}(undef, 0, 0),
-        Matrix{VariableRef}(undef, 0, 0)
+        Matrix{VariableRef}(undef, 0, 0), Matrix{VariableRef}(undef, 0, 0),
+        Matrix{VariableRef}(undef, 0, 0), Matrix{VariableRef}(undef, 0, 0)
         pss_sumchargeenergy = Matrix{VariableRef}(undef, 0, 0)
         α, β = Matrix{VariableRef}(undef, 0, 0), Matrix{VariableRef}(undef, 0, 0)
     end
@@ -397,17 +358,8 @@ end
 
 """
 
-function set_subproblem_objective_economic!(
-    scuc_subproblem::Model,
-    NT::Int64,
-    NG::Int64,
-    ND::Int64,
-    NW::Int64,
-    NS::Int64,
-    units::unit,
-    config_param::config,
-    scenarios_prob::Float64,
-)
+function set_subproblem_objective_economic!(scuc_subproblem::Model, NT::Int64, NG::Int64, ND::Int64, NW::Int64,
+        NS::Int64, units::unit, config_param::config, scenarios_prob::Float64)
     _validate_benders_subproblem_dims(NT, NG, ND, NW, NS, scenarios_prob)
 
     # Cost parameters
@@ -444,23 +396,23 @@ function set_subproblem_objective_economic!(
     # Linearize fuel cost curve (assuming function is in linearization.jl)
     refcost, eachslope = linearizationfuelcurve(units, NG; num_segments = config_param.num_segments)
 
-    obj = @objective(
-        scuc_subproblem,
-        Min,
+    obj = @objective(scuc_subproblem, Min,
         # sum(sum(su₀[i, t] + sd₀[i, t] for i in 1:NG) for t in 1:NT)+
         pₛ *
         c₀ *
-        (
-            sum(sum(sum(sum(pgₖ[i + (s - 1) * NG, t, :] .* eachslope[:, i] for t in 1:NT)) for s in 1:NS_copy) for i in 1:NG) +
-            sum(sum(sum(x[:, t] .* refcost[:, 1] for t in 1:NT)) for s in 1:NS_copy) +
-            sum(sum(sum(ρ⁺ * sr⁺[i + (s - 1) * NG, t] + ρ⁻ * sr⁻[i + (s - 1) * NG, t] for i in 1:NG) for t in 1:NT) for s in 1:NS_copy)
-        )+pₛ*reserve_shortage_penalty*sum(sum(reserve_shortage⁺[s, t] + reserve_shortage⁻[s, t] for t in 1:NT) for s in 1:NS_copy)+pₛ*reserve_shortage_penalty*sum(
-            sum(sum(ramp_violation⁺[(1 + (s - 1) * NG):(s * NG), t] + ramp_violation⁻[(1 + (s - 1) * NG):(s * NG), t]) for t in 1:NT) for
-            s in 1:NS_copy
-        )+pₛ*load_curtailment_penalty*sum(sum(sum(Δpd[(1 + (s - 1) * ND):(s * ND), t]) for t in 1:NT) for s in 1:NS_copy)+pₛ*wind_curtailment_penalty*sum(
-            sum(sum(Δpw[(1 + (s - 1) * NW):(s * NW), t]) for t in 1:NT) for s in 1:NS_copy
-        )
-    )
+        (sum(sum(sum(sum(pgₖ[i + (s - 1) * NG, t, :] .* eachslope[:, i] for t in 1:NT)) for s in 1:NS_copy)
+         for i in 1:NG) +
+         sum(sum(sum(x[:, t] .* refcost[:, 1] for t in 1:NT)) for s in 1:NS_copy) +
+         sum(sum(sum(ρ⁺ * sr⁺[i + (s - 1) * NG, t] + ρ⁻ * sr⁻[i + (s - 1) * NG, t] for i in 1:NG) for t in 1:NT)
+         for s in 1:NS_copy))+pₛ*reserve_shortage_penalty*sum(sum(reserve_shortage⁺[s, t] + reserve_shortage⁻[s, t]
+                                                              for t in 1:NT) for s in 1:NS_copy)+pₛ*reserve_shortage_penalty*sum(sum(sum(ramp_violation⁺[
+                                                                                                                                         (1 + (s - 1) * NG):(s * NG), t] +
+                                                                                                                                         ramp_violation⁻[
+                                                                                                                                         (1 + (s - 1) * NG):(s * NG), t])
+                                                                                                                                 for t in 1:NT)
+        for s in 1:NS_copy)+pₛ*load_curtailment_penalty*sum(sum(sum(Δpd[(1 + (s - 1) * ND):(s * ND), t]) for t in 1:NT)
+        for s in 1:NS_copy)+pₛ*wind_curtailment_penalty*sum(sum(sum(Δpw[(1 + (s - 1) * NW):(s * NW), t]) for t in 1:NT)
+        for s in 1:NS_copy))
 
     # @objective(scuc_subproblem,
     # 	Min,

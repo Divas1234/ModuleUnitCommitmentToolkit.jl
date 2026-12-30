@@ -15,17 +15,7 @@ scheduled removal in a future major release.
 """
 
 const LEGACY_NAMING_MIGRATION = Dict{Symbol, Symbol}(
-    :config => :UCConfig,
-    :unit => :ThermalUnits,
-    :transmissionline => :TransmissionLines,
-    :load => :Loads,
-    :pss => :StorageUnits,
-    :psses => :storages,
-    :stroges => :storages,
-    :data_centra => :DataCenters,
-    :DataCentras => :data_centers,
-    :wind => :WindUnits,
-    :boundrycondition => :boundary_condition,
-    :shut_up => :startup_ramp,
-    :min_shutup_time => :min_up_time,
-)
+    :config => :UCConfig, :unit => :ThermalUnits, :transmissionline => :TransmissionLines,
+    :load => :Loads, :pss => :StorageUnits, :psses => :storages, :stroges => :storages,
+    :data_centra => :DataCenters, :DataCentras => :data_centers, :wind => :WindUnits,
+    :boundrycondition => :boundary_condition, :shut_up => :startup_ramp, :min_shutup_time => :min_up_time)

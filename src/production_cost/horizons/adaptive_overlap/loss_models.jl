@@ -25,10 +25,10 @@ function TrainedLossModels(mode::String = "decay")
     # X_delta_norm and X_switch_ratio quantify how much the current
     # rolling-boundary commitment differs from the base initial state.
     beta = [-0.5, 0.8, -0.4, 0.6, 0.4, -0.3]
-    W1 = [     0.5   0.2   0.4   0.2  -1.2;
-          -0.3   0.4   0.3   0.1  -0.8;
-           0.7  -0.5   0.5   0.2  -1.5;
-          -0.2  -0.3   0.4   0.3  -1.0]
+    W1 = [0.5 0.2 0.4 0.2 -1.2;
+          -0.3 0.4 0.3 0.1 -0.8;
+          0.7 -0.5 0.5 0.2 -1.5;
+          -0.2 -0.3 0.4 0.3 -1.0]
     b1 = [0.1, -0.2, 0.3, 0.0]
     W2 = [0.4 0.3 0.5 0.6]
     b2 = -0.1
@@ -43,16 +43,17 @@ mapping normalized load level, normalized online unit capacity, boundary-state
 deviation, and candidate overlap window H to the predicted subproblem solving
 accuracy loss.
 """
-function predict_accuracy_loss_neural_network(L_norm::Float64, U_norm::Float64, X_delta_norm::Float64, X_switch_ratio::Float64, H::Int64)
+function predict_accuracy_loss_neural_network(
+        L_norm::Float64, U_norm::Float64, X_delta_norm::Float64, X_switch_ratio::Float64, H::Int64)
     # Inputs: normalized load, online capacity, boundary-state deviation,
     # switched-unit ratio, normalized overlap window H (H/12).
     x = [L_norm, U_norm, X_delta_norm, X_switch_ratio, Float64(H) / 12.0]
 
     # Predefined weights and biases (representing typical sensitivity characteristics)
-    W1 = [     0.5   0.2   0.4   0.2  -1.2;
-          -0.3   0.4   0.3   0.1  -0.8;
-           0.7  -0.5   0.5   0.2  -1.5;
-          -0.2  -0.3   0.4   0.3  -1.0]
+    W1 = [0.5 0.2 0.4 0.2 -1.2;
+          -0.3 0.4 0.3 0.1 -0.8;
+          0.7 -0.5 0.5 0.2 -1.5;
+          -0.2 -0.3 0.4 0.3 -1.0]
     b1 = [0.1, -0.2, 0.3, 0.0]
     W2 = [0.4 0.3 0.5 0.6]
     b2 = -0.1
@@ -68,8 +69,8 @@ end
 
 Evaluate neural network using calibrated weights.
 """
-function predict_accuracy_loss_neural_network_custom(
-        L_norm::Float64, U_norm::Float64, X_delta_norm::Float64, X_switch_ratio::Float64, H::Int64, models::TrainedLossModels)
+function predict_accuracy_loss_neural_network_custom(L_norm::Float64, U_norm::Float64, X_delta_norm::Float64,
+        X_switch_ratio::Float64, H::Int64, models::TrainedLossModels)
     x = [L_norm, U_norm, X_delta_norm, X_switch_ratio, Float64(H) / 12.0]
     hidden = tanh.(models.W1 * x + models.b1)
     output_raw = (models.W2 * hidden)[1] + models.b2
@@ -83,17 +84,17 @@ end
 Simple gradient descent backpropagation to train feedforward neural network weights.
 """
 function train_neural_network_backprop(X_data::Matrix{Float64}, Y_data::Vector{Float64}; epochs = 600, lr = 0.05)
-    W1 = [     0.5   0.2   0.4   0.2  -1.2;
-          -0.3   0.4   0.3   0.1  -0.8;
-           0.7  -0.5   0.5   0.2  -1.5;
-          -0.2  -0.3   0.4   0.3  -1.0]
+    W1 = [0.5 0.2 0.4 0.2 -1.2;
+          -0.3 0.4 0.3 0.1 -0.8;
+          0.7 -0.5 0.5 0.2 -1.5;
+          -0.2 -0.3 0.4 0.3 -1.0]
     b1 = [0.1, -0.2, 0.3, 0.0]
     W2 = [0.4 0.3 0.5 0.6]
     b2 = -0.1
 
     N = size(X_data, 1)
-    for epoch ∈ 1:epochs
-        for i ∈ 1:N
+    for epoch in 1:epochs
+        for i in 1:N
             x = X_data[i, :]
             y = Y_data[i]
 

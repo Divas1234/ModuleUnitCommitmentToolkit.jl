@@ -18,8 +18,11 @@ function linearizationfuelcurve(units, NG; num_segments::Integer = 3)
         # Their linearization segments have zero width, so assign a zero
         # slope instead of creating NaN/Inf coefficients in the JuMP objective.
         for g in 1:NG
-            eachslope[g, i] = linearpower_limits[g] > eps(Float64) ?
-                (cost[g, i + 1] - cost[g, i]) / linearpower_limits[g] : 0.0
+            eachslope[g, i] = if linearpower_limits[g] > eps(Float64)
+                (cost[g, i + 1] - cost[g, i]) / linearpower_limits[g]
+            else
+                0.0
+            end
         end
     end
     return cost[:, 1], eachslope'

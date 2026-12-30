@@ -36,18 +36,9 @@
 
     @testset "H-D security region assessment & converter support" begin
         params_sync = HDFrequencyParameters(
-            f0_hz = 50.0,
-            rocof_limit_hz_per_s = 1.0,
-            nadir_limit_hz = 0.5,
-            qss_limit_hz = 0.5,
-            delta_p_pu = 0.15,
-            droop_gain_K = 16.0,
-            turbine_fraction_FH = 0.25,
-            reheat_time_T = 8.0,
-            damping_min = 0.0,
-            damping_max = 10.0,
-            damping_points = 41,
-        )
+            f0_hz = 50.0, rocof_limit_hz_per_s = 1.0, nadir_limit_hz = 0.5, qss_limit_hz = 0.5,
+            delta_p_pu = 0.15, droop_gain_K = 16.0, turbine_fraction_FH = 0.25,
+            reheat_time_T = 8.0, damping_min = 0.0, damping_max = 10.0, damping_points = 41)
         res_sync = assess_hd_frequency_region(params_sync)
         @test !isempty(res_sync.feasible_indices)
         @test !isempty(res_sync.vertices)
@@ -61,21 +52,9 @@
 
         # Adding VSM/converter support lowers required synchronous inertia
         params_vsm = HDFrequencyParameters(
-            f0_hz = 50.0,
-            rocof_limit_hz_per_s = 1.0,
-            nadir_limit_hz = 0.5,
-            qss_limit_hz = 0.5,
-            delta_p_pu = 0.15,
-            droop_gain_K = 16.0,
-            turbine_fraction_FH = 0.25,
-            reheat_time_T = 8.0,
-            H_vsm = 1.5,
-            D_vsm = 1.0,
-            K_conv = 2.0,
-            damping_min = 0.0,
-            damping_max = 10.0,
-            damping_points = 41,
-        )
+            f0_hz = 50.0, rocof_limit_hz_per_s = 1.0, nadir_limit_hz = 0.5, qss_limit_hz = 0.5,
+            delta_p_pu = 0.15, droop_gain_K = 16.0, turbine_fraction_FH = 0.25, reheat_time_T = 8.0,
+            H_vsm = 1.5, D_vsm = 1.0, K_conv = 2.0, damping_min = 0.0, damping_max = 10.0, damping_points = 41)
         res_vsm = assess_hd_frequency_region(params_vsm)
         @test res_vsm.rocof_min_inertia_sync < res_sync.rocof_min_inertia_sync
         @test res_vsm.min_inertia_demand <= res_sync.min_inertia_demand
@@ -88,18 +67,9 @@
 
     @testset "Conservative linear cut generation (zero violation)" begin
         params = HDFrequencyParameters(
-            f0_hz = 50.0,
-            rocof_limit_hz_per_s = 2.0,
-            nadir_limit_hz = 0.5,
-            qss_limit_hz = 0.5,
-            delta_p_pu = 0.15,
-            droop_gain_K = 16.0,
-            turbine_fraction_FH = 0.25,
-            reheat_time_T = 8.0,
-            damping_min = 0.0,
-            damping_max = 10.0,
-            damping_points = 41,
-        )
+            f0_hz = 50.0, rocof_limit_hz_per_s = 2.0, nadir_limit_hz = 0.5, qss_limit_hz = 0.5,
+            delta_p_pu = 0.15, droop_gain_K = 16.0, turbine_fraction_FH = 0.25,
+            reheat_time_T = 8.0, damping_min = 0.0, damping_max = 10.0, damping_points = 41)
         res = assess_hd_frequency_region(params)
         cuts = build_hd_linear_cuts(res; max_cuts = 6)
 
@@ -121,13 +91,7 @@
             @test h_env >= h_true - 1e-6
             # And any point sitting on the linear envelope satisfies the exact physical nadir limit
             nadir_hz = params.f0_hz * hd_effective_nadir_pu(
-                h_env,
-                d,
-                params.droop_gain_K,
-                params.reheat_time_T,
-                params.turbine_fraction_FH,
-                params.delta_p_pu,
-            )
+                h_env, d, params.droop_gain_K, params.reheat_time_T, params.turbine_fraction_FH, params.delta_p_pu)
             @test nadir_hz <= params.nadir_limit_hz + 1e-4
         end
 
@@ -136,10 +100,10 @@
     end
 
     @testset "UC adapter & add_frequency_constraints! mode routing" begin
-        UnitsFreqParam, WindsFreqParam, storage_data, DataGen, GenCost, DataBranch, LoadCurve, DataLoad, data_center_data =
-            readxlssheet()
-        config_param, units, lines, loads, psses, NB, NG, NL, ND, NT, NC, ND2, data_centers =
-            forminputdata(DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsFreqParam, storage_data, data_center_data)
+        UnitsFreqParam, WindsFreqParam, storage_data, DataGen, GenCost, DataBranch,
+        LoadCurve, DataLoad, data_center_data = readxlssheet()
+        config_param, units, lines, loads, psses, NB, NG, NL, ND, NT, NC, ND2, data_centers = forminputdata(
+            DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsFreqParam, storage_data, data_center_data)
         winds, NW = genscenario(WindsFreqParam, 1; scenario_limit = 2)
 
         hd_params = extract_uc_hd_parameters(units, winds, maximum(units.p_max))
@@ -147,27 +111,13 @@
         @test 0.0 <= hd_params.turbine_fraction_FH < 1.0
         @test hd_params.reheat_time_T > 0.0
 
-        cfg_freq = config(
-            config_param.is_network_con,
-            config_param.is_thermal_unit_con,
-            config_param.is_wind_unit_con,
-            config_param.is_system_con,
-            config_param.is_piecewise_linear,
-            config_param.num_segments,
-            config_param.alpha,
-            config_param.beta,
-            config_param.coal_price,
-            config_param.is_active_load,
-            config_param.is_wind_integration,
-            config_param.load_cutting_coefficient,
-            config_param.wind_cutting_coefficient,
-            config_param.max_iterations,
-            config_param.calculation_precision,
-            config_param.consider_data_center,
-            1, # consider_frequency_control = 1
-            config_param.consider_bess,
-            config_param.consider_multi_cuts,
-        )
+        cfg_freq = config(config_param.is_network_con, config_param.is_thermal_unit_con, config_param.is_wind_unit_con,
+            config_param.is_system_con, config_param.is_piecewise_linear, config_param.num_segments,
+            config_param.alpha, config_param.beta, config_param.coal_price, config_param.is_active_load,
+            config_param.is_wind_integration, config_param.load_cutting_coefficient,
+            config_param.wind_cutting_coefficient, config_param.max_iterations, config_param.calculation_precision,
+            config_param.consider_data_center, 1, # consider_frequency_control = 1
+            config_param.consider_bess, config_param.consider_multi_cuts)
 
         # Route via FREQUENCY_MODEL_MODE = "hd_region"
         withenv("FREQUENCY_MODEL_MODE" => "hd_region") do
@@ -175,7 +125,8 @@
             m = build_uc_model(; silent = true)
             @variable(m, x[1:NG, 1:NT], Bin)
             @variable(m, sr⁺[1:(2 * NG), 1:NT] >= 0)
-            out = add_frequency_constraints!(m, NT, NG, NC, 2, units, psses, cfg_freq, maximum(units.p_max); winds = winds)
+            out = add_frequency_constraints!(
+                m, NT, NG, NC, 2, units, psses, cfg_freq, maximum(units.p_max); winds = winds)
             @test out.mode === :hd_region
             @test out.region isa HDFrequencyRegionResult
             @test out.cuts isa HDLinearCutSet
@@ -190,7 +141,8 @@
             m = build_uc_model(; silent = true)
             @variable(m, x[1:NG, 1:NT], Bin)
             @variable(m, sr⁺[1:(2 * NG), 1:NT] >= 0)
-            out = add_frequency_constraints!(m, NT, NG, NC, 2, units, psses, cfg_freq, maximum(units.p_max); winds = winds)
+            out = add_frequency_constraints!(
+                m, NT, NG, NC, 2, units, psses, cfg_freq, maximum(units.p_max); winds = winds)
             @test out.mode === :hybrid
             @test out.legacy.mode === :legacy
             @test out.hd.mode === :hd_region
@@ -201,16 +153,12 @@
             x_sample = ones(Float64, NG, NT)
             x_sample[3, 1:12] .= 0.0
             exported = export_hd_frequency_analysis(
-                units,
-                winds,
-                x_sample;
-                output_dir = tmpdir,
-                file_prefix = "test_",
-                plot_enabled = true,
-            )
+                units, winds, x_sample; output_dir = tmpdir, file_prefix = "test_", plot_enabled = true)
             @test isfile(exported.trajectory_csv)
             @test isfile(exported.binding_curves_csv)
-            @test exported.figure_path !== nothing && isfile(exported.figure_path) && filesize(exported.figure_path) > 1000
+            @test exported.figure_path !== nothing &&
+                  isfile(exported.figure_path) &&
+                  filesize(exported.figure_path) > 1000
             @test size(exported.analysis.trajectory_df, 1) == NT
             @test length(exported.analysis.mode_regions) == 2
         end

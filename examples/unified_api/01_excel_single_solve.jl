@@ -31,25 +31,17 @@ const SCENARIO_LIMIT = parse(Int, get(ENV, "UC_SCENARIO_LIMIT", "1"))
 # The unified entry point temporarily applies these values to ENV and restores them after solve_uc.
 # Disable BESS and frequency constraints for Excel cases without those extensions.
 const CALIBRATION = (
-    MODEL_CONSIDER_BESS = false,
-    MODEL_CONSIDER_FREQUENCY_CONTROL = false,
-    BENCHMARK_UC_USE_DRO = false,
-)
+    MODEL_CONSIDER_BESS = false, MODEL_CONSIDER_FREQUENCY_CONTROL = false, BENCHMARK_UC_USE_DRO = false)
 
 # output_dir may be absolute or relative.
 # Relative paths are resolved by the library from the project root, not the caller's pwd().
 const OUTPUT_DIR = joinpath(PROJECT_ROOT, "output", "examples", "excel_benchmark")
 
 println("[1/3] Creating a unified solve request...")
-request = UCSolveRequest(
-    algorithm = :benchmark,
-    input = :excel,
-    scenario_limit = SCENARIO_LIMIT,
-    calibration = CALIBRATION,
-    output_dir = OUTPUT_DIR,
+request = UCSolveRequest(algorithm = :benchmark, input = :excel, scenario_limit = SCENARIO_LIMIT,
+    calibration = CALIBRATION, output_dir = OUTPUT_DIR,
     # :detailed prints boundary/configuration reports and detailed results after solving.
-    verbosity = :detailed,
-)
+    verbosity = :detailed)
 
 println("[2/3] Solving with the benchmark algorithm...")
 # solve_uc(request) internally:

@@ -109,10 +109,8 @@ such as `CCG_INITIAL_SCENARIOS`, where an empty value means "derive a default
 from the loaded scenario count" instead of forcing a literal empty string.
 """
 function load_runtime_config!(;
-    config_path::AbstractString = get(ENV, "MODULE_UC_CONFIG_FILE", DEFAULT_RUNTIME_CONFIG_PATH),
-    override::Bool = false,
-    verbose::Bool = uc_env_bool("MODULE_UC_CONFIG_VERBOSE", false),
-)
+        config_path::AbstractString = get(ENV, "MODULE_UC_CONFIG_FILE", DEFAULT_RUNTIME_CONFIG_PATH),
+        override::Bool = false, verbose::Bool = uc_env_bool("MODULE_UC_CONFIG_VERBOSE", false))
     entries = runtime_config_entries(config_path)
     applied = String[]
     skipped = String[]

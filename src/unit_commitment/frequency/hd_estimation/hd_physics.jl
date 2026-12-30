@@ -38,12 +38,7 @@ end
 Minimum synchronous inertia `H_sync` (s) when grid-forming/VSM converters provide
 `H_vsm` (s) on the same base: `H_sync >= max(0, H_min - H_vsm)`.
 """
-function hd_rocof_min_inertia_axis(
-    power_deviation::Real,
-    rocof_threshold::Real,
-    H_vsm::Real;
-    f0::Real = HD_DEFAULT_FREQUENCY_BASE_HZ,
-)
+function hd_rocof_min_inertia_axis(power_deviation::Real, rocof_threshold::Real, H_vsm::Real; f0::Real = HD_DEFAULT_FREQUENCY_BASE_HZ)
     return max(0.0, hd_rocof_min_inertia(power_deviation, rocof_threshold; f0 = f0) - Float64(H_vsm))
 end
 
@@ -53,12 +48,7 @@ end
 Minimum total effective damping `D_min` (pu) required to satisfy the quasi-steady-state
 frequency deviation limit `Δf_qss = f0 * ΔP / (D + K) <= qss_threshold_hz`.
 """
-function hd_qss_min_damping(
-    power_deviation::Real,
-    qss_threshold_hz::Real,
-    K::Real;
-    f0::Real = HD_DEFAULT_FREQUENCY_BASE_HZ,
-)
+function hd_qss_min_damping(power_deviation::Real, qss_threshold_hz::Real, K::Real; f0::Real = HD_DEFAULT_FREQUENCY_BASE_HZ)
     qss_threshold_hz > 0 || throw(ArgumentError("qss_threshold_hz must be positive (Hz); got $(qss_threshold_hz)"))
     power_deviation >= 0 || throw(ArgumentError("power_deviation must be non-negative (pu); got $(power_deviation)"))
     return max(0.0, Float64(f0) * Float64(power_deviation) / Float64(qss_threshold_hz) - Float64(K))
@@ -138,15 +128,7 @@ step power imbalance `ΔP` (pu).
 - For `ζ >= 1` (over-damped): returns the quasi-steady-state value `ΔP / (D + K)`
   when `include_overdamped == true`, or `NaN` when `include_overdamped == false`.
 """
-function hd_sfr_nadir_pu(
-    H::Real,
-    D::Real,
-    K::Real,
-    T::Real,
-    F_H::Real,
-    ΔP::Real;
-    include_overdamped::Bool = true,
-)
+function hd_sfr_nadir_pu(H::Real, D::Real, K::Real, T::Real, F_H::Real, ΔP::Real; include_overdamped::Bool = true)
     Hf = Float64(H)
     Df = Float64(D)
     Kf = Float64(K)
@@ -191,18 +173,8 @@ Evaluate maximum frequency deviation (pu) when grid-forming/VSM and droop-contro
 converters contribute virtual inertia `H_vsm`, virtual damping `D_vsm`, and converter
 droop gain `K_conv = 1/R_conv`.
 """
-function hd_effective_nadir_pu(
-    H_sync::Real,
-    D_sync::Real,
-    K::Real,
-    T::Real,
-    F_H::Real,
-    ΔP::Real;
-    H_vsm::Real = 0.0,
-    D_vsm::Real = 0.0,
-    K_conv::Real = 0.0,
-    include_overdamped::Bool = true,
-)
+function hd_effective_nadir_pu(H_sync::Real, D_sync::Real, K::Real, T::Real, F_H::Real, ΔP::Real; H_vsm::Real = 0.0,
+        D_vsm::Real = 0.0, K_conv::Real = 0.0, include_overdamped::Bool = true)
     H_eff = Float64(H_sync) + Float64(H_vsm)
     D_eff = Float64(D_sync) + Float64(D_vsm) + Float64(K_conv)
     return hd_sfr_nadir_pu(H_eff, D_eff, K, T, F_H, ΔP; include_overdamped = include_overdamped)

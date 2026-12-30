@@ -11,114 +11,43 @@
     # 1. Build a mock PowerSystems.System
     sys = System(100.0) # Base power: 100 MVA
 
-    bus1 = ACBus(;
-        number = 1,
-        name = "Bus 1",
-        available = true,
-        bustype = ACBusTypes.PQ,
-        angle = 0.0,
-        magnitude = 1.0,
-        voltage_limits = (min = 0.95, max = 1.05),
-        base_voltage = 138.0,
-        area = nothing,
-        load_zone = nothing,
-    )
+    bus1 = ACBus(; number = 1, name = "Bus 1", available = true, bustype = ACBusTypes.PQ, angle = 0.0, magnitude = 1.0,
+        voltage_limits = (min = 0.95, max = 1.05), base_voltage = 138.0, area = nothing, load_zone = nothing)
     add_component!(sys, bus1; skip_validation = true)
 
-    bus2 = ACBus(;
-        number = 2,
-        name = "Bus 2",
-        available = true,
-        bustype = ACBusTypes.PV,
-        angle = 0.0,
-        magnitude = 1.0,
-        voltage_limits = (min = 0.95, max = 1.05),
-        base_voltage = 138.0,
-        area = nothing,
-        load_zone = nothing,
-    )
+    bus2 = ACBus(; number = 2, name = "Bus 2", available = true, bustype = ACBusTypes.PV, angle = 0.0, magnitude = 1.0,
+        voltage_limits = (min = 0.95, max = 1.05), base_voltage = 138.0, area = nothing, load_zone = nothing)
     add_component!(sys, bus2; skip_validation = true)
 
-    gen1 = ThermalStandard(;
-        name = "Gen1",
-        available = true,
-        status = true,
-        bus = bus1,
-        active_power = 0.20,
-        reactive_power = 0.10,
-        rating = 0.60,
-        active_power_limits = (min = 0.10, max = 0.50),
-        reactive_power_limits = (min = -0.20, max = 0.20),
-        ramp_limits = (up = 0.15, down = 0.15),
-        operation_cost = ThermalGenerationCost(nothing),
-        base_power = 100.0,
-        time_limits = (up = 4.0, down = 4.0),
-        must_run = false,
-        prime_mover_type = PrimeMovers.ST,
-        fuel = ThermalFuels.COAL,
-    )
+    gen1 = ThermalStandard(; name = "Gen1", available = true, status = true, bus = bus1, active_power = 0.20,
+        reactive_power = 0.10, rating = 0.60, active_power_limits = (min = 0.10, max = 0.50),
+        reactive_power_limits = (min = -0.20, max = 0.20), ramp_limits = (up = 0.15, down = 0.15),
+        operation_cost = ThermalGenerationCost(nothing), base_power = 100.0, time_limits = (up = 4.0, down = 4.0),
+        must_run = false, prime_mover_type = PrimeMovers.ST, fuel = ThermalFuels.COAL)
     add_component!(sys, gen1; skip_validation = true)
 
-    line1 = Line(;
-        name = "Line1",
-        available = true,
-        active_power_flow = 0.0,
-        reactive_power_flow = 0.0,
-        arc = Arc(bus1, bus2),
-        r = 0.01,
-        x = 0.1,
-        b = (from = 0.0, to = 0.0),
-        g = (from = 0.0, to = 0.0),
-        rating = 0.40,
-        angle_limits = (min = -1.5, max = 1.5),
-    )
+    line1 = Line(; name = "Line1", available = true, active_power_flow = 0.0, reactive_power_flow = 0.0,
+        arc = Arc(bus1, bus2), r = 0.01, x = 0.1, b = (from = 0.0, to = 0.0),
+        g = (from = 0.0, to = 0.0), rating = 0.40, angle_limits = (min = -1.5, max = 1.5))
     add_component!(sys, line1; skip_validation = true)
 
-    load1 = PowerLoad(;
-        name = "Load1",
-        available = true,
-        bus = bus2,
-        active_power = 0.25,
-        reactive_power = 0.15,
-        base_power = 100.0,
-        max_active_power = 0.30,
-        max_reactive_power = 0.18,
-    )
+    load1 = PowerLoad(; name = "Load1", available = true, bus = bus2, active_power = 0.25, reactive_power = 0.15,
+        base_power = 100.0, max_active_power = 0.30, max_reactive_power = 0.18)
     add_component!(sys, load1; skip_validation = true)
 
     storage1 = EnergyReservoirStorage(;
-        name = "Storage1",
-        available = true,
-        bus = bus1,
-        prime_mover_type = PrimeMovers.BA,
-        storage_technology_type = StorageTech.OTHER_CHEM,
-        storage_capacity = 0.20,
-        storage_level_limits = (min = 0.10, max = 1.0),
-        initial_storage_capacity_level = 0.50,
-        rating = 0.10,
-        active_power = 0.0,
-        input_active_power_limits = (min = 0.0, max = 0.10),
-        output_active_power_limits = (min = 0.0, max = 0.10),
-        efficiency = (in = 0.9, out = 0.9),
-        reactive_power = 0.0,
-        reactive_power_limits = nothing,
-        base_power = 100.0,
-    )
+        name = "Storage1", available = true, bus = bus1, prime_mover_type = PrimeMovers.BA,
+        storage_technology_type = StorageTech.OTHER_CHEM, storage_capacity = 0.20,
+        storage_level_limits = (min = 0.10, max = 1.0), initial_storage_capacity_level = 0.50,
+        rating = 0.10, active_power = 0.0, input_active_power_limits = (min = 0.0, max = 0.10),
+        output_active_power_limits = (min = 0.0, max = 0.10), efficiency = (in = 0.9, out = 0.9),
+        reactive_power = 0.0, reactive_power_limits = nothing, base_power = 100.0)
     add_component!(sys, storage1; skip_validation = true)
 
     wind1 = RenewableDispatch(;
-        name = "Wind1",
-        available = true,
-        bus = bus1,
-        active_power = 0.05,
-        reactive_power = 0.0,
-        rating = 0.15,
-        prime_mover_type = PrimeMovers.WT,
-        reactive_power_limits = nothing,
-        power_factor = 1.0,
-        base_power = 100.0,
-        operation_cost = RenewableGenerationCost(nothing),
-    )
+        name = "Wind1", available = true, bus = bus1, active_power = 0.05, reactive_power = 0.0,
+        rating = 0.15, prime_mover_type = PrimeMovers.WT, reactive_power_limits = nothing,
+        power_factor = 1.0, base_power = 100.0, operation_cost = RenewableGenerationCost(nothing))
     add_component!(sys, wind1; skip_validation = true)
 
     # Attach SingleTimeSeries to load1
@@ -131,42 +60,20 @@
     temp_dir = mktempdir()
 
     # UC extensions
-    df_uc = DataFrame(
-        generator_name = ["Gen1"],
-        min_uptime = [4.0],
-        min_downtime = [4.0],
-        initial_status = [1.0],
-        initial_hours = [10.0],
-        initial_power = [20.0],
-        cost_a = [0.01],
-        cost_b = [10.0],
-        cost_c = [100.0],
-        startup_cost_hot = [50.0],
-        startup_cost_cold = [100.0],
-        shutdown_cost = [20.0],
-        cold_start_time = [8.0],
-        ramp_up = [15.0],
-        ramp_down = [15.0],
-        startup_ramp = [20.0],
-        shutdown_ramp = [20.0],
-    )
+    df_uc = DataFrame(generator_name = ["Gen1"], min_uptime = [4.0], min_downtime = [4.0], initial_status = [1.0],
+        initial_hours = [10.0], initial_power = [20.0], cost_a = [0.01], cost_b = [10.0], cost_c = [100.0],
+        startup_cost_hot = [50.0], startup_cost_cold = [100.0], shutdown_cost = [20.0], cold_start_time = [8.0],
+        ramp_up = [15.0], ramp_down = [15.0], startup_ramp = [20.0], shutdown_ramp = [20.0])
     CSV.write(joinpath(temp_dir, "thermal_uc.csv"), df_uc)
 
     # Frequency extensions
-    df_freq = DataFrame(
-        device_name = ["Gen1", "Wind1"],
-        H = [5.0, 1.0],
-        D = [1.0, 1.0],
-        K = [20.0, 0.05],
-        F = [0.3, 0.0],
-        T = [0.2, 0.0],
-        R = [0.05, 0.1],
-        Mw = [0.0, 1.0],
-    )
+    df_freq = DataFrame(device_name = ["Gen1", "Wind1"], H = [5.0, 1.0], D = [1.0, 1.0], K = [20.0, 0.05],
+        F = [0.3, 0.0], T = [0.2, 0.0], R = [0.05, 0.1], Mw = [0.0, 1.0])
     CSV.write(joinpath(temp_dir, "frequency_parameters.csv"), df_freq)
 
     # Storage extensions
-    df_storage = DataFrame(storage_name = ["Storage1"], initial_soc = [8.0], charge_ramp = [5.0], discharge_ramp = [5.0], self_discharge = [0.001])
+    df_storage = DataFrame(storage_name = ["Storage1"], initial_soc = [8.0], charge_ramp = [5.0],
+        discharge_ramp = [5.0], self_discharge = [0.001])
     CSV.write(joinpath(temp_dir, "storage_uc.csv"), df_storage)
 
     # Renewable profiles
@@ -174,17 +81,8 @@
     CSV.write(joinpath(temp_dir, "renewable_profiles.csv"), df_ren)
 
     # Data center extensions
-    df_dc = DataFrame(
-        data_center_name = ["DC1"],
-        bus_name = ["Bus 1"],
-        p_max = [10.0],
-        p_min = [2.0],
-        voltage_regulation = [0.05],
-        idle_power = [1.0],
-        sv_constant = [0.1],
-        λ = [10.0],
-        μ = [20.0],
-    )
+    df_dc = DataFrame(data_center_name = ["DC1"], bus_name = ["Bus 1"], p_max = [10.0], p_min = [2.0],
+        voltage_regulation = [0.05], idle_power = [1.0], sv_constant = [0.1], λ = [10.0], μ = [20.0])
     CSV.write(joinpath(temp_dir, "data_centers.csv"), df_dc)
 
     # Data center workloads
@@ -194,8 +92,8 @@
     # Enable all relevant sub-components in env config for the test scope
     withenv("MODEL_CONSIDER_BESS" => "1", "MODEL_CONSIDER_FREQUENCY_CONTROL" => "1", "MODEL_CONSIDER_DATA_CENTER" => "1") do
         # 3. Call the adapter
-        config_param, units, lines, loads, storages, winds, NB, NG, NL, ND, NT, NC, ND2, data_center_data =
-            read_powersystems_case(sys, temp_dir; scenario_limit = 1)
+        config_param, units, lines, loads, storages, winds, NB, NG, NL, ND, NT, NC, ND2,
+        data_center_data = read_powersystems_case(sys, temp_dir; scenario_limit = 1)
 
         # 4. Verify outputs
         @test config_param isa config

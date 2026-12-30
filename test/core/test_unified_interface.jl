@@ -16,7 +16,7 @@
     @test_throws ArgumentError _normalize_input_source(:powersystems, false, :system, nothing, "")
 
     @test _calibration_pairs((model_consider_bess = false, BENDERS_MAX_ITERATIONS = 2)) ==
-        ["MODEL_CONSIDER_BESS" => "0", "BENDERS_MAX_ITERATIONS" => "2"]
+          ["MODEL_CONSIDER_BESS" => "0", "BENDERS_MAX_ITERATIONS" => "2"]
     @test_throws ArgumentError _calibration_pairs((invalid = [1, 2],))
     @test "MODEL_IS_NETWORK_CON" in known_uc_calibration_keys()
     @test "BENCHMARK_UC_USE_DRO" in known_uc_calibration_keys()
@@ -39,11 +39,7 @@
     old_value = get(ENV, "MODULE_UC_TEST_CALIBRATION", nothing)
     try
         delete!(ENV, "MODULE_UC_TEST_CALIBRATION")
-        result = _run_with_uc_context(
-            () -> get(ENV, "MODULE_UC_TEST_CALIBRATION", "missing"),
-            (MODULE_UC_TEST_CALIBRATION = 7,),
-            nothing,
-        )
+        result = _run_with_uc_context(() -> get(ENV, "MODULE_UC_TEST_CALIBRATION", "missing"), (MODULE_UC_TEST_CALIBRATION = 7,), nothing)
         @test result == "7"
         @test !haskey(ENV, "MODULE_UC_TEST_CALIBRATION")
     finally
@@ -63,11 +59,8 @@
     @test excel_req.optimizer === sentinel_opt
 
     # P0: Strongly-typed UCProblemData container & compatibility aliases
-    prob = UCProblemData((
-        config_param = :cfg, units = :u, lines = :l, loads = :d,
-        psses = :s, winds = :w, data_centers = :dc,
-        NB = 6, NG = 3, NL = 7, ND = 3, NT = 24, NC = 1, ND2 = 0, NW = 2, NS = 5,
-    ))
+    prob = UCProblemData((config_param = :cfg, units = :u, lines = :l, loads = :d, psses = :s, winds = :w,
+        data_centers = :dc, NB = 6, NG = 3, NL = 7, ND = 3, NT = 24, NC = 1, ND2 = 0, NW = 2, NS = 5))
     @test prob.storages === :s
     @test prob.psses === :s
     @test prob.DataCentras === :dc

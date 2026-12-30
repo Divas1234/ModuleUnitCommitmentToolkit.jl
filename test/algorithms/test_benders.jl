@@ -23,10 +23,8 @@
     @test coeff.x === nothing
     @test_throws ErrorException build_dual_cuts_expr_coefficient(; unknown = 1.0)
 
-    winds_freq_param = [
-        1.0 1.0 0.05 0.0 0.0 0.1
-        1.0 1.0 0.05 0.0 0.0 0.1
-    ]
+    winds_freq_param = [1.0 1.0 0.05 0.0 0.0 0.1
+                        1.0 1.0 0.05 0.0 0.0 0.1]
     winds, _ = genscenario(winds_freq_param, 1; scenario_limit = 3)
     single = build_single_scenario_wind(winds, 2, 1.0)
     mean_wind = build_mean_scenario_wind(winds, 1.0)

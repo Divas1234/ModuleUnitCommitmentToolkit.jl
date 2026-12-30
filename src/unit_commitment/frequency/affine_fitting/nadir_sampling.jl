@@ -8,12 +8,8 @@ function frequency_nadir_sampling_dataset(units, winds, contingency::Float64)
     y = zeros(Float64, length(states))
     for (row, state) in enumerate(states)
         H, R, D, F, T = aggregate_littlecase_frequency_parameters(units, winds, state)
-        X[row, :] = [
-            littlecase_inertia_feature(units, winds, state),
-            littlecase_fg_response_feature(units, state),
-            littlecase_primary_response_feature(units, state),
-            1.0,
-        ]
+        X[row, :] = [littlecase_inertia_feature(units, winds, state), littlecase_fg_response_feature(units, state),
+            littlecase_primary_response_feature(units, state), 1.0]
         y[row] = littlecase_frequency_nadir(H, R, D, F, T, delta_p_pu; f0_hz = f0_hz)
     end
     finite_mask = [isfinite(y[r]) && all(isfinite, @view X[r, :]) for r in axes(X, 1)]
@@ -65,14 +61,19 @@ function aggregate_littlecase_frequency_parameters(units, winds, state)
     H = (sum(units.Hg .* thermal_power) + 0.5 * wind_support.inertia) / sum_apparent_power
     K_eff = sum((units.Kg ./ max.(units.Rg, eps(Float64))) .* thermal_power) / sum_apparent_power
     current_Rg = K_eff > eps(Float64) ? 1.0 / K_eff : Inf
-    current_Fg = K_eff > eps(Float64) ? (sum((units.Kg .* units.Fg ./ max.(units.Rg, eps(Float64))) .* thermal_power) / sum_apparent_power) / K_eff : 0.0
+    current_Fg = if K_eff > eps(Float64)
+        (sum((units.Kg .* units.Fg ./ max.(units.Rg, eps(Float64))) .* thermal_power) / sum_apparent_power) / K_eff
+    else
+        0.0
+    end
     D = (sum(units.Dg .* thermal_power) + wind_support.damping + wind_support.primary) / sum_apparent_power
     active_p = sum(thermal_power)
     T = active_p > eps(Float64) ? sum(units.Tg .* thermal_power) / active_p : mean(units.Tg)
     return H, current_Rg, D, current_Fg, T
 end
 
-function littlecase_frequency_nadir(H::Float64, R::Float64, D::Float64, F::Float64, T::Float64, delta_p_pu::Float64; f0_hz::Float64 = 50.0)
+function littlecase_frequency_nadir(
+        H::Float64, R::Float64, D::Float64, F::Float64, T::Float64, delta_p_pu::Float64; f0_hz::Float64 = 50.0)
     if H <= eps(Float64) || !isfinite(R) || R <= eps(Float64) || T <= eps(Float64)
         return (D > eps(Float64) ? f0_hz * delta_p_pu / D : Inf)
     end
@@ -82,7 +83,8 @@ function littlecase_frequency_nadir(H::Float64, R::Float64, D::Float64, F::Float
 end
 
 function littlecase_inertia_feature(units, winds, state)
-    return (sum(units.Hg .* units.p_max .* state) + 0.5 * wind_frequency_capacity_support(winds).inertia) / frequency_sum_apparent_power(units, winds)
+    return (sum(units.Hg .* units.p_max .* state) + 0.5 * wind_frequency_capacity_support(winds).inertia) /
+           frequency_sum_apparent_power(units, winds)
 end
 
 function littlecase_fg_response_feature(units, state)

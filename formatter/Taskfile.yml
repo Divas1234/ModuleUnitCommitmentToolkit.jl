@@ -1,0 +1,36 @@
+version: "3"
+
+# Cross-platform Taskfile (https://taskfile.dev) for ModuleUnitCommitmentToolkit.jl
+# Supports macOS, Linux, and Windows automatically.
+# Run from repo root:  task -t formatter/Taskfile.yml format
+# Or inside formatter/: task format
+
+vars:
+  FORMAT_RUNNER: '{{if eq OS "windows"}}powershell -NoProfile -ExecutionPolicy Bypass -File "{{.TASKFILE_DIR}}\format.ps1"{{else}}bash "{{.TASKFILE_DIR}}/format.sh"{{end}}'
+
+tasks:
+  default:
+    desc: List available tasks
+    silent: true
+    cmds:
+      - task -t "{{.TASKFILE}}" --list
+
+  format:
+    desc: Format all Julia files using formatter/.JuliaFormatter.toml (pass paths via `task -t formatter/Taskfile.yml format -- src/ test/`)
+    cmds:
+      - "{{.FORMAT_RUNNER}} {{.CLI_ARGS}}"
+
+  format:check:
+    desc: Check Julia formatting without modifying files (exits 1 if changes are needed)
+    cmds:
+      - "{{.FORMAT_RUNNER}} --check {{.CLI_ARGS}}"
+
+  format:verbose:
+    desc: Format all Julia files with per-file progress output
+    cmds:
+      - "{{.FORMAT_RUNNER}} --verbose {{.CLI_ARGS}}"
+
+  format:check:verbose:
+    desc: Check Julia formatting with per-file progress output
+    cmds:
+      - "{{.FORMAT_RUNNER}} --check --verbose {{.CLI_ARGS}}"

@@ -4,11 +4,8 @@ export solve_and_extract_results
 
 # Helper function to solve the model and extract results
 function solve_and_extract_results(
-    scuc::Model,
-    NT, NG, ND, NC, NW, NS, ND2,
-    scenarios_prob, eachslope, refcost, config_param, units, loads, winds, lines, data_centers;
-    NB::Union{Nothing, Int64} = nothing,
-)
+        scuc::Model, NT, NG, ND, NC, NW, NS, ND2, scenarios_prob, eachslope, refcost, config_param,
+        units, loads, winds, lines, data_centers; NB::Union{Nothing, Int64} = nothing)
     resolved_NB = if NB !== nothing
         NB
     else
@@ -45,7 +42,8 @@ function solve_and_extract_results(
         # β       = JuMP.value.(β)
 
         # Storage results (check if NC > 0)
-        pss_charge_p⁺, pss_charge_p⁻, pss_charge_state⁺, pss_charge_state⁻, pss_charge_cycle⁺, pss_charge_cycle⁻, pss_Qc = ntuple(_ -> nothing, 7)
+        pss_charge_p⁺, pss_charge_p⁻, pss_charge_state⁺, pss_charge_state⁻, pss_charge_cycle⁺, pss_charge_cycle⁻,
+        pss_Qc = ntuple(_ -> nothing, 7)
         if NC > 0 && config_param.consider_bess == 1
             pss_charge_p⁺ = JuMP.value.(scuc[:pc⁺])
             pss_charge_p⁻ = JuMP.value.(scuc[:pc⁻])
@@ -73,49 +71,22 @@ function solve_and_extract_results(
         # Note: Original function returned specific variables directly.
         # Adjust the return statement based on what the caller function `mainfun.jl` expects.
         # Returning a dictionary or a custom struct might be cleaner.
-        results = Dict(
-            "objective_value" => objective_value(scuc),
-            "objective_bound" => objective_bound(scuc),
-            "relative_gap" => relative_gap(scuc),
-            "solve_time" => solve_time(scuc),
-            "status" => status,
-            "x₀" => x₀,
-            "u₀" => u₀,
-            "v₀" => v₀,
-            "p₀" => pg₀,
-            "pₖ" => pgₖ,
-            "su_cost" => su_cost,
-            "sd_cost" => sd_cost,
-            "seq_sr⁺" => seq_sr⁺,
-            "seq_sr⁻" => seq_sr⁻,
-            "pᵨ" => pᵨ,
-            "pᵩ" => pᵩ,
-        )
+        results = Dict("objective_value" => objective_value(scuc), "objective_bound" => objective_bound(scuc),
+            "relative_gap" => relative_gap(scuc), "solve_time" => solve_time(scuc), "status" => status,
+            "x₀" => x₀, "u₀" => u₀, "v₀" => v₀, "p₀" => pg₀, "pₖ" => pgₖ, "su_cost" => su_cost,
+            "sd_cost" => sd_cost, "seq_sr⁺" => seq_sr⁺, "seq_sr⁻" => seq_sr⁻, "pᵨ" => pᵨ, "pᵩ" => pᵩ)
 
         if NC > 0 && config_param.consider_bess == 1
-            push!(
-                results,
-                "pss_charge_p⁺" => pss_charge_p⁺,
-                "pss_charge_p⁻" => pss_charge_p⁻,
-                "pss_charge_state⁺" => pss_charge_state⁺,
-                "pss_charge_state⁻" => pss_charge_state⁻,
-                "pss_charge_cycle⁺" => pss_charge_cycle⁺,
-                "pss_charge_cycle⁻" => pss_charge_cycle⁻,
-                "pss_Qc" => pss_Qc,
-            )
+            push!(results, "pss_charge_p⁺" => pss_charge_p⁺, "pss_charge_p⁻" => pss_charge_p⁻,
+                "pss_charge_state⁺" => pss_charge_state⁺, "pss_charge_state⁻" => pss_charge_state⁻,
+                "pss_charge_cycle⁺" => pss_charge_cycle⁺, "pss_charge_cycle⁻" => pss_charge_cycle⁻, "pss_Qc" => pss_Qc)
         end
 
         # Add data centra results to dictionary
         if config_param.consider_data_center == 1 && ND2 > 0
-            push!(
-                results,
-                "dc_p" => dc_p_res,
-                "dc_fv²" => dc_fv²_res,
-                "dc_fv²λ" => dc_fv²λ_res,
-                "dc_fv²_plus" => dc_fv²_plus_res,
-                "dc_fv²_minus" => dc_fv²_minus_res,
-                "dc_fv²λ_plus" => dc_fv²λ_plus_res,
-            )
+            push!(results, "dc_p" => dc_p_res, "dc_fv²" => dc_fv²_res,
+                "dc_fv²λ" => dc_fv²λ_res, "dc_fv²_plus" => dc_fv²_plus_res,
+                "dc_fv²_minus" => dc_fv²_minus_res, "dc_fv²λ_plus" => dc_fv²λ_plus_res)
         end
 
         # "prod_cost" => prod_cost,
@@ -123,12 +94,10 @@ function solve_and_extract_results(
         # "cr⁻"       => cr⁻,       # Removed as they are not calculated here anymore
 
         cost_summary = exported_scheduling_cost(
-            NS, NT, resolved_NB, NG, ND, NC, ND2,
-            units, loads, winds, lines, data_centers, config_param, scenarios_prob, su_cost, sd_cost,
-            pgₖ, pg₀, x₀, u₀, v₀, seq_sr⁺, seq_sr⁻, pᵨ, pᵩ, eachslope, refcost,
-            pss_charge_state⁺, pss_charge_state⁻, pss_charge_p⁺, pss_charge_p⁻, pss_Qc,
-            dc_p_res, dc_fv²_res, dc_fv²λ_res, dc_fv²_plus_res, dc_fv²_minus_res, dc_fv²λ_plus_res,
-        )
+            NS, NT, resolved_NB, NG, ND, NC, ND2, units, loads, winds, lines, data_centers, config_param,
+            scenarios_prob, su_cost, sd_cost, pgₖ, pg₀, x₀, u₀, v₀, seq_sr⁺, seq_sr⁻, pᵨ, pᵩ, eachslope,
+            refcost, pss_charge_state⁺, pss_charge_state⁻, pss_charge_p⁺, pss_charge_p⁻, pss_Qc,
+            dc_p_res, dc_fv²_res, dc_fv²λ_res, dc_fv²_plus_res, dc_fv²_minus_res, dc_fv²λ_plus_res)
         push!(results, "cost_summary" => cost_summary)
 
         return results

@@ -40,21 +40,12 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
 
     function snapshot_pcm_cluster_stats()
         if isdefined(@__MODULE__, :PCMRunStats)
-            return PCMRunStats(
-                PCM_CLUSTER_ATTEMPTS[],
-                PCM_CLUSTER_SUCCESSES[],
-                PCM_CLUSTER_FALLBACKS[],
-                PCM_CLUSTER_PREPROCESS_TIME_SEC[],
-                PCM_CLUSTER_EXTENDED_INTEGER_VARIABLES[],
-            )
+            return PCMRunStats(PCM_CLUSTER_ATTEMPTS[], PCM_CLUSTER_SUCCESSES[], PCM_CLUSTER_FALLBACKS[],
+                PCM_CLUSTER_PREPROCESS_TIME_SEC[], PCM_CLUSTER_EXTENDED_INTEGER_VARIABLES[])
         end
-        return (
-            attempts = PCM_CLUSTER_ATTEMPTS[],
-            successes = PCM_CLUSTER_SUCCESSES[],
-            fallbacks = PCM_CLUSTER_FALLBACKS[],
-            preprocess_time_sec = PCM_CLUSTER_PREPROCESS_TIME_SEC[],
-            extended_integer_variables = PCM_CLUSTER_EXTENDED_INTEGER_VARIABLES[],
-        )
+        return (attempts = PCM_CLUSTER_ATTEMPTS[], successes = PCM_CLUSTER_SUCCESSES[],
+            fallbacks = PCM_CLUSTER_FALLBACKS[], preprocess_time_sec = PCM_CLUSTER_PREPROCESS_TIME_SEC[],
+            extended_integer_variables = PCM_CLUSTER_EXTENDED_INTEGER_VARIABLES[])
     end
 
     function reset_pcm_disaggregation_stats!()
@@ -62,9 +53,8 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
            isdefined(ClusteredDisaggregation, :reset_pcm_disaggregation_stats!)
             return ClusteredDisaggregation.reset_pcm_disaggregation_stats!()
         end
-        return (fast_calls = 0, fast_successes = 0, fast_time_sec = 0.0,
-            exact_calls = 0, exact_successes = 0, exact_time_sec = 0.0,
-            total_calls = 0, total_successes = 0, total_time_sec = 0.0)
+        return (fast_calls = 0, fast_successes = 0, fast_time_sec = 0.0, exact_calls = 0, exact_successes = 0,
+            exact_time_sec = 0.0, total_calls = 0, total_successes = 0, total_time_sec = 0.0)
     end
 
     function snapshot_pcm_disaggregation_stats()
@@ -72,9 +62,8 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
            isdefined(ClusteredDisaggregation, :snapshot_pcm_disaggregation_stats)
             return ClusteredDisaggregation.snapshot_pcm_disaggregation_stats()
         end
-        return (fast_calls = 0, fast_successes = 0, fast_time_sec = 0.0,
-            exact_calls = 0, exact_successes = 0, exact_time_sec = 0.0,
-            total_calls = 0, total_successes = 0, total_time_sec = 0.0)
+        return (fast_calls = 0, fast_successes = 0, fast_time_sec = 0.0, exact_calls = 0, exact_successes = 0,
+            exact_time_sec = 0.0, total_calls = 0, total_successes = 0, total_time_sec = 0.0)
     end
     #---------------------------------------------------------------------------------------------------
 
@@ -104,8 +93,8 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
     - Dictionary containing optimization results, or nothing if optimization fails.
     """
     # NOTE - update boundary conditions
-    function update_boundary_conditions(
-            interval_scheduling_id, NG::Int64, NT::Int64, units::unit, loads::load, winds::wind, results::AbstractDict{String})
+    function update_boundary_conditions(interval_scheduling_id, NG::Int64, NT::Int64, units::unit,
+            loads::load, winds::wind, results::AbstractDict{String})
 
         # FIXME -  update generators parameter_value
         mini_units = deepcopy(units)
@@ -141,7 +130,7 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
     function get_generators_upoff_durations(units, shutup_states, shutdown_states, NG)
         res_up, res_down = zeros(Int64, NG, 1), zeros(Int64, NG, 1)
         NT_window = size(shutup_states, 2)
-        for i ∈ 1:NG
+        for i in 1:NG
             last_u = findlast(x -> x > 0.5, shutup_states[i, :])
             last_v = findlast(x -> x > 0.5, shutdown_states[i, :])
 
@@ -169,40 +158,34 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
 
     if isdefined(@__MODULE__, :UCProblemData)
         function each_period_scucmodel_modules(
-                data::UCProblemData;
-                scenarios_prob::Float64 = 1.0 / max(1, data.NS),
-                interval_scheduling_id::Int64 = 1,
-                hydros = nothing,
-                NH::Union{Nothing, Int64} = nothing,
-                formulation::Symbol = :environment)
-            resolved_hydros = hydros === nothing ? (
-                index = Int64[],
-                locatebus = Int64[],
-                p_min = Float64[],
-                p_max = Float64[],
-                inflow = zeros(Float64, 0, data.NT),
-            ) : hydros
+                data::UCProblemData; scenarios_prob::Float64 = 1.0 / max(1, data.NS), interval_scheduling_id::Int64 = 1,
+                hydros = nothing, NH::Union{Nothing, Int64} = nothing, formulation::Symbol = :environment)
+            resolved_hydros = if hydros === nothing
+                (index = Int64[], locatebus = Int64[], p_min = Float64[],
+                    p_max = Float64[], inflow = zeros(Float64, 0, data.NT))
+            else
+                hydros
+            end
             resolved_NH = NH === nothing ? Int64(length(resolved_hydros.locatebus)) : NH
             return each_period_scucmodel_modules(
-                data.NT, data.NB, data.NG, data.ND, data.NC, data.ND2,
-                data.units, data.loads, data.winds, data.lines, data.data_centers,
-                data.config_param, data.storages, scenarios_prob, data.NL,
-                interval_scheduling_id, resolved_hydros, resolved_NH;
-                formulation = formulation,
-            )
+                data.NT, data.NB, data.NG, data.ND, data.NC, data.ND2, data.units, data.loads, data.winds,
+                data.lines, data.data_centers, data.config_param, data.storages, scenarios_prob,
+                data.NL, interval_scheduling_id, resolved_hydros, resolved_NH; formulation = formulation)
         end
     end
 
     # NOTE - baseline UC function module
-    function each_period_scucmodel_modules(NT::Int64, NB::Int64, NG::Int64, ND::Int64, NC::Int64, ND2::Int64, units::unit, loads::load,
-            winds::wind, lines::transmissionline, data_centers::data_centra, config_param::config, storages::Any,
-            scenarios_prob::Float64, NL::Int64, interval_scheduling_id::Int64, hydros::hydro, NH::Int64;
-            formulation::Symbol = :environment,
+    function each_period_scucmodel_modules(
+            NT::Int64, NB::Int64, NG::Int64, ND::Int64, NC::Int64, ND2::Int64, units::unit,
+            loads::load, winds::wind, lines::transmissionline, data_centers::data_centra,
+            config_param::config, storages::Any, scenarios_prob::Float64, NL::Int64,
+            interval_scheduling_id::Int64, hydros::hydro, NH::Int64; formulation::Symbol = :environment,
             solver_options = isdefined(@__MODULE__, :current_solver_options) ? current_solver_options() : nothing)
         println("Step-3: Creating dispatching model (Refactored & Modularized)")
 
         # --- Input Validation ---
-        if !validate_inputs(NT, NB, NG, ND, NC, ND2, units, loads, winds, lines, data_centers, config_param, storages, scenarios_prob, NL)
+        if !validate_inputs(NT, NB, NG, ND, NC, ND2, units, loads, winds, lines,
+            data_centers, config_param, storages, scenarios_prob, NL)
             error("Input validation failed. Check your data.")
         end
 
@@ -211,11 +194,12 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
         # This switch therefore changes only the formulation used in the benchmark.
         formulation in (:environment, :standard, :clustered) ||
             throw(ArgumentError("Unsupported PCM formulation: $formulation"))
-        clustered_enabled = formulation === :clustered ||
-            (formulation === :environment && lowercase(get(ENV, "PCM_USE_CLUSTERED_UC", "false")) in ("1", "true", "yes", "on"))
+        clustered_enabled = formulation === :clustered || (formulation === :environment &&
+                             lowercase(get(ENV, "PCM_USE_CLUSTERED_UC", "false")) in ("1", "true", "yes", "on"))
         if clustered_enabled
             Threads.atomic_add!(PCM_CLUSTER_ATTEMPTS, 1)
-            clustered_result=solve_true_clustered_pcm_window(NT, NB, NG, ND, units, loads, winds, lines, config_param, NL, hydros,
+            clustered_result=solve_true_clustered_pcm_window(
+                NT, NB, NG, ND, units, loads, winds, lines, config_param, NL, hydros,
                 NH; optimizer = pcm_optimizer(), solver_options = solver_options)
             if clustered_result.feasible
                 Threads.atomic_add!(PCM_CLUSTER_SUCCESSES, 1)
@@ -224,7 +208,7 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
             end
             # Never export an unverified aggregate schedule. The physical
             # disaggregation is the feasibility certificate for clustered PCM.
-            println("  ⚠ True clustered UC failed at $(clustered_result.stage): $(clustered_result.message); falling back to full unit-network SCUC")
+            println("  ⚠ True clustered UC failed at $(clustered_result.stage): $(clustered_result.message); falling back to full unit-network SCUC",)
             Threads.atomic_add!(PCM_CLUSTER_FALLBACKS, 1)
             clustered_enabled=false
         end
@@ -241,21 +225,24 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
 
         # --- Model Creation ---
         Δp_contingency = define_contingency_size(units, NG)
-        opt_factory = (solver_options !== nothing && solver_options.optimizer !== nothing) ? solver_options.optimizer : pcm_optimizer()
+        opt_factory = if (solver_options !== nothing && solver_options.optimizer !== nothing)
+            solver_options.optimizer
+        else
+            pcm_optimizer()
+        end
         scuc = Model(opt_factory)
         is_sampling_silent = get(task_local_storage(), :is_sampling_running, false)
         if isdefined(@__MODULE__, :apply_solver_options!)
             default_gap = parse(Float64, get(ENV, "PCM_MIP_GAP", "0.015"))
-            default_threads = pcm_solver_name() == "gurobi" ? max(1, parse(Int, get(ENV, "PCM_SOLVER_THREADS", string(min(Sys.CPU_THREADS, 8))))) : nothing
+            default_threads = if pcm_solver_name() == "gurobi"
+                max(1, parse(Int, get(ENV, "PCM_SOLVER_THREADS", string(min(Sys.CPU_THREADS, 8)))))
+            else
+                nothing
+            end
             default_limit = tryparse(Float64, get(ENV, "PCM_SOLVER_TIME_LIMIT_SECONDS", ""))
             apply_solver_options!(
-                scuc,
-                solver_options;
-                default_mip_gap = default_gap,
-                default_threads = default_threads,
-                default_time_limit = default_limit,
-                default_silent = is_sampling_silent,
-            )
+                scuc, solver_options; default_mip_gap = default_gap, default_threads = default_threads,
+                default_time_limit = default_limit, default_silent = is_sampling_silent)
         else
             is_sampling_silent && set_silent(scuc)
             if pcm_solver_name() == "gurobi"
@@ -263,8 +250,7 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
                 solver_threads = max(1, parse(Int, get(ENV, "PCM_SOLVER_THREADS", string(min(Sys.CPU_THREADS, 8)))))
                 set_optimizer_attribute(scuc, "Threads", solver_threads)
                 solver_limit = tryparse(Float64, get(ENV, "PCM_SOLVER_TIME_LIMIT_SECONDS", ""))
-                solver_limit !== nothing && solver_limit > 0 &&
-                    set_optimizer_attribute(scuc, "TimeLimit", solver_limit)
+                solver_limit !== nothing && solver_limit > 0 && set_optimizer_attribute(scuc, "TimeLimit", solver_limit)
             elseif pcm_solver_name() == "glpk"
                 set_optimizer_attribute(scuc, "tm_lim", 4000)
                 set_optimizer_attribute(scuc, "mip_gap", 0.015)
@@ -285,15 +271,14 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
         add_power_balance_constraints!(scuc, NT, NG, ND, NC, NW, NS, loads, winds, config_param, ND2)
         add_ramp_constraints!(scuc, NT, NG, NS, units, onoffinit)
         add_pwl_constraints!(scuc, NT, NG, NS, units)
-        add_transmission_constraints!(
-            scuc, NT, NG, ND, NC, NW, NL, NS, units, loads, winds, lines, storages, Gsdf, config_param, ND2, data_centers)
+        add_transmission_constraints!(scuc, NT, NG, ND, NC, NW, NL, NS, units, loads, winds,
+            lines, storages, Gsdf, config_param, ND2, data_centers)
         add_storage_constraints!(scuc, NT, NC, NS, config_param, storages)
         add_data_center_constraints!(scuc, NT, NS, config_param, ND2, data_centers)
         add_frequency_constraints!(scuc, NT, NG, NC, NS, units, storages, config_param, Δp_contingency)
         # --- Solve and Extract Results ---
-        results = solve_and_extract_results(
-            scuc, NT, NG, ND, NC, NW, NS, ND2, scenarios_prob, eachslope, refcost, config_param,
-            units, loads, winds, lines, data_centers; NB = NB)
+        results = solve_and_extract_results(scuc, NT, NG, ND, NC, NW, NS, ND2, scenarios_prob, eachslope, refcost,
+            config_param, units, loads, winds, lines, data_centers; NB = NB)
         if results !== nothing
             return results
         end

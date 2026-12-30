@@ -11,16 +11,9 @@ using Test
     @test cfg.intervals == 2
 
     # Method spec normalization & PCMAlgorithm alignment
-    for (alias, expected) in (
-        (:standard, :standard),
-        (:adaptive_overlap, :adaptive_overlap),
-        (:clustered, :clustered),
-        (:clustered_pcm, :clustered),
-        (:clustered_overlap, :clustered_overlap),
-        (:clustered_adaptive_overlap, :clustered_overlap),
-        (:benchmark, :benchmark),
-        (:integrated_uc, :benchmark),
-    )
+    for (alias, expected) in ((:standard, :standard), (:adaptive_overlap, :adaptive_overlap), (:clustered, :clustered),
+        (:clustered_pcm, :clustered), (:clustered_overlap, :clustered_overlap),
+        (:clustered_adaptive_overlap, :clustered_overlap), (:benchmark, :benchmark), (:integrated_uc, :benchmark))
         @test pcm_method_spec(alias; cfg = cfg)[1] === expected
         @test PCMAlgorithm(method = alias).method === expected
     end
@@ -30,14 +23,8 @@ using Test
     # End-to-end smoke test on default Excel case (2x24h fixed-horizon standard, clustered, benchmark)
     data_path = joinpath(PROJECT_ROOT, "data", "data_118.xlsx")
     if isfile(data_path)
-        smoke_cfg = PCMConfig(
-            window_hours = 24,
-            intervals = 2,
-            load_profile = "baseline",
-            performance_mode = "fast",
-            network_constraints = false,
-            data_file = data_path,
-        )
+        smoke_cfg = PCMConfig(window_hours = 24, intervals = 2, load_profile = "baseline",
+            performance_mode = "fast", network_constraints = false, data_file = data_path)
         res_std = run_pcm(:standard; cfg = smoke_cfg)
         @test res_std.status == "OPTIMAL"
         @test isfinite(res_std.total_cost) && res_std.total_cost > 0

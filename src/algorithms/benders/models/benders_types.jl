@@ -43,28 +43,12 @@ mutable struct SCUCModel_decision_variables{T <: VariableRef}
     θ::Any                      # Recourse cost approximation variable (theta)
 
     function SCUCModel_decision_variables(
-        x::Matrix{T},
-        u::Matrix{T},
-        v::Matrix{T},
-        su₀::Matrix{T},
-        sd₀::Matrix{T},
-        pg₀::Matrix{T},
-        pgₖ::Array{T, 3},
-        sr⁺::Matrix{T},
-        sr⁻::Matrix{T},
-        Δpd::Matrix{T},
-        Δpw::Matrix{T},
-        κ⁺::Matrix{T},
-        κ⁻::Matrix{T},
-        pc⁺::Matrix{T},
-        pc⁻::Matrix{T},
-        qc::Matrix{T},
-        pss_sumchargeenergy::Matrix{T},
-        α::Matrix{T},
-        β::Matrix{T},
-        θ::Any,
-    ) where {T <: VariableRef}
-        return new{T}(x, u, v, su₀, sd₀, pg₀, pgₖ, sr⁺, sr⁻, Δpd, Δpw, κ⁺, κ⁻, pc⁺, pc⁻, qc, pss_sumchargeenergy, α, β, θ)
+            x::Matrix{T}, u::Matrix{T}, v::Matrix{T}, su₀::Matrix{T}, sd₀::Matrix{T}, pg₀::Matrix{T},
+            pgₖ::Array{T, 3}, sr⁺::Matrix{T}, sr⁻::Matrix{T}, Δpd::Matrix{T}, Δpw::Matrix{T},
+            κ⁺::Matrix{T}, κ⁻::Matrix{T}, pc⁺::Matrix{T}, pc⁻::Matrix{T}, qc::Matrix{T},
+            pss_sumchargeenergy::Matrix{T}, α::Matrix{T}, β::Matrix{T}, θ::Any) where {T <: VariableRef}
+        return new{T}(
+            x, u, v, su₀, sd₀, pg₀, pgₖ, sr⁺, sr⁻, Δpd, Δpw, κ⁺, κ⁻, pc⁺, pc⁻, qc, pss_sumchargeenergy, α, β, θ)
     end
 end
 
@@ -100,27 +84,9 @@ function build_decision_variables(; kwargs...)
 
     # Construct and return the struct
     return SCUCModel_decision_variables(
-        defaults[:x],
-        defaults[:u],
-        defaults[:v],
-        defaults[:su₀],
-        defaults[:sd₀],
-        defaults[:pg₀],
-        defaults[:pgₖ],
-        defaults[:sr⁺],
-        defaults[:sr⁻],
-        defaults[:Δpd],
-        defaults[:Δpw],
-        defaults[:κ⁺],
-        defaults[:κ⁻],
-        defaults[:pc⁺],
-        defaults[:pc⁻],
-        defaults[:qc],
-        defaults[:pss_sumchargeenergy],
-        defaults[:α],
-        defaults[:β],
-        defaults[:θ],
-    )
+        defaults[:x], defaults[:u], defaults[:v], defaults[:su₀], defaults[:sd₀], defaults[:pg₀], defaults[:pgₖ],
+        defaults[:sr⁺], defaults[:sr⁻], defaults[:Δpd], defaults[:Δpw], defaults[:κ⁺], defaults[:κ⁻], defaults[:pc⁺],
+        defaults[:pc⁻], defaults[:qc], defaults[:pss_sumchargeenergy], defaults[:α], defaults[:β], defaults[:θ])
 end
 
 """
@@ -179,30 +145,15 @@ function build_constraints(; kwargs...)
     end
 
     # Construct and return the struct
-    return SCUCModel_constraints(
-        defaults[:units_minuptime_constr],
-        defaults[:units_mindowntime_constr],
-        defaults[:units_init_stateslogic_consist_constr],
-        defaults[:units_states_consist_constr],
-        defaults[:units_init_shutup_cost_constr],
-        defaults[:units_init_shutdown_cost_constr],
-        defaults[:units_shutup_cost_constr],
-        defaults[:units_shutdown_cost_constr],
-        defaults[:winds_curt_constr],
-        defaults[:loads_curt_constr],
-        defaults[:units_minpower_constr],
-        defaults[:units_maxpower_constr],
-        defaults[:sys_upreserve_constr],
-        defaults[:sys_down_reserve_constr],
-        defaults[:units_upramp_constr],
-        defaults[:units_downramp_constr],
-        defaults[:units_pwlpower_sum_constr],
-        defaults[:units_pwlblock_upbound_constr],
-        defaults[:units_pwlblock_dwbound_constr],
-        defaults[:balance_constr],
-        defaults[:transmissionline_powerflow_upbound_constr],
-        defaults[:transmissionline_powerflow_downbound_constr],
-    )
+    return SCUCModel_constraints(defaults[:units_minuptime_constr], defaults[:units_mindowntime_constr],
+        defaults[:units_init_stateslogic_consist_constr], defaults[:units_states_consist_constr],
+        defaults[:units_init_shutup_cost_constr], defaults[:units_init_shutdown_cost_constr],
+        defaults[:units_shutup_cost_constr], defaults[:units_shutdown_cost_constr],
+        defaults[:winds_curt_constr], defaults[:loads_curt_constr], defaults[:units_minpower_constr],
+        defaults[:units_maxpower_constr], defaults[:sys_upreserve_constr], defaults[:sys_down_reserve_constr],
+        defaults[:units_upramp_constr], defaults[:units_downramp_constr], defaults[:units_pwlpower_sum_constr],
+        defaults[:units_pwlblock_upbound_constr], defaults[:units_pwlblock_dwbound_constr], defaults[:balance_constr],
+        defaults[:transmissionline_powerflow_upbound_constr], defaults[:transmissionline_powerflow_downbound_constr])
 end
 
 """
@@ -270,19 +221,9 @@ function build_dual_cuts_expr_coefficient(; kwargs...)
     fields = fieldnames(dual_subprob_expr_coefficient)
 
     defaults = Dict{Symbol, Any}(
-        :rhs => Float64[],
-        :x => nothing,
-        :u => nothing,
-        :v => nothing,
-        :x_sort_order => nothing,
-        :u_sort_order => nothing,
-        :v_sort_order => nothing,
-        :x_alignment_flag => nothing,
-        :u_alignment_flag => nothing,
-        :v_alignment_flag => nothing,
-        :dual_coeffVector => Float64[],
-        :operator_associativity => Float64[],
-    )
+        :rhs => Float64[], :x => nothing, :u => nothing, :v => nothing, :x_sort_order => nothing,
+        :u_sort_order => nothing, :v_sort_order => nothing, :x_alignment_flag => nothing, :u_alignment_flag => nothing,
+        :v_alignment_flag => nothing, :dual_coeffVector => Float64[], :operator_associativity => Float64[])
 
     for (k, v) in kwargs
         if haskey(defaults, k)
@@ -293,17 +234,7 @@ function build_dual_cuts_expr_coefficient(; kwargs...)
     end
 
     return dual_subprob_expr_coefficient(
-        defaults[:rhs],
-        defaults[:x],
-        defaults[:u],
-        defaults[:v],
-        defaults[:x_sort_order],
-        defaults[:u_sort_order],
-        defaults[:v_sort_order],
-        defaults[:x_alignment_flag],
-        defaults[:u_alignment_flag],
-        defaults[:v_alignment_flag],
-        defaults[:dual_coeffVector],
-        defaults[:operator_associativity],
-    )
+        defaults[:rhs], defaults[:x], defaults[:u], defaults[:v], defaults[:x_sort_order], defaults[:u_sort_order],
+        defaults[:v_sort_order], defaults[:x_alignment_flag], defaults[:u_alignment_flag],
+        defaults[:v_alignment_flag], defaults[:dual_coeffVector], defaults[:operator_associativity])
 end

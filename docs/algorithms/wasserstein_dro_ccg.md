@@ -1,6 +1,7 @@
 # Wasserstein DRO CCG
 
-This note documents the renewable uncertainty model and the CCG solution path implemented in `tools/ccg`.
+This note documents the renewable uncertainty model and the CCG solution path
+implemented in `src/algorithms/ccg/`, with thin CLI wrappers under `tools/ccg/`.
 
 ## Model Scope
 
@@ -39,11 +40,13 @@ where:
 
 ## Main Files
 
-- `tools/ccg/driver.jl`: command-line entry point.
-- `tools/ccg/solver.jl`: master/recourse CCG loop.
-- `tools/ccg/helpers.jl`: scenario selection and subset helpers.
-- `tools/ccg/dro_uncertainty.jl`: Wasserstein distance matrix, transport LP, and DRO objective.
-- `src/renewables/renewable_simulation.jl`: renewable scenario generation.
+- `tools/ccg/driver.jl`: command-line entry point (ENV/TOML scenario-limit resolution).
+- `tools/ccg/solver.jl`: thin wrapper that loads runtime config and re-exports the package API.
+- `tools/ccg/example_run.jl`: unified example runner via `CCGAlgorithm`.
+- `src/algorithms/ccg/solver.jl`: master/recourse CCG loop (`solve_ccg_unit_commitment`).
+- `src/algorithms/ccg/helpers.jl`: scenario selection and subset helpers.
+- `src/algorithms/ccg/dro_uncertainty.jl`: Wasserstein distance matrix, transport LP, and DRO objective.
+- `src/renewables/wind_scenario_generation.jl`: renewable scenario generation.
 
 ## Run Example
 
@@ -71,7 +74,7 @@ These values can be edited in `config/runtime_config.toml`.
 
 | Variable | Default | Meaning |
 |---|---:|---|
-| `CCG_SCENARIO_LIMIT` | `20` | Candidate renewable scenario count. |
+| `CCG_SCENARIO_LIMIT` | `2` (TOML) / `20` (API fallback) | Candidate renewable scenario count. |
 | `CCG_INITIAL_SCENARIOS` | `min(3, N)` | Active scenarios in the first master. |
 | `CCG_INITIAL_POLICY` | `netload` | Initial scenario policy: `netload` or `first`. |
 | `CCG_SCENARIOS_PER_ITERATION` | `2` | Worst inactive scenarios added each iteration. |

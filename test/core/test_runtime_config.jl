@@ -2,15 +2,12 @@
     include(joinpath(PROJECT_ROOT, "src", "core", "runtime_config.jl"))
 
     tmp_config = tempname() * ".toml"
-    write(
-        tmp_config,
-        """
-        		[demo]
-        		MODULE_UC_TEST_VALUE = 7
-        		MODULE_UC_TEST_BOOL = true
-        		MODULE_UC_TEST_EMPTY = ""
-        		""",
-    )
+    write(tmp_config, """
+                      		[demo]
+                      		MODULE_UC_TEST_VALUE = 7
+                      		MODULE_UC_TEST_BOOL = true
+                      		MODULE_UC_TEST_EMPTY = ""
+                      		""")
 
     delete!(ENV, "MODULE_UC_TEST_VALUE")
     delete!(ENV, "MODULE_UC_TEST_BOOL")
@@ -40,8 +37,7 @@ end
     old_values = Dict{String, Union{Nothing, String}}(
         "MODEL_CONSIDER_BESS" => get(ENV, "MODEL_CONSIDER_BESS", nothing),
         "MODEL_LOAD_CUTTING_COEFFICIENT" => get(ENV, "MODEL_LOAD_CUTTING_COEFFICIENT", nothing),
-        "MODEL_CONSIDER_MULTI_CUTS" => get(ENV, "MODEL_CONSIDER_MULTI_CUTS", nothing),
-    )
+        "MODEL_CONSIDER_MULTI_CUTS" => get(ENV, "MODEL_CONSIDER_MULTI_CUTS", nothing))
 
     ENV["MODEL_CONSIDER_BESS"] = "1"
     ENV["MODEL_LOAD_CUTTING_COEFFICIENT"] = "123.5"

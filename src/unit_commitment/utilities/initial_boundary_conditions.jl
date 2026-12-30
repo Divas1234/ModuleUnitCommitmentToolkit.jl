@@ -17,7 +17,7 @@ function calculate_initial_unit_status(units, NG)
             onoffinit[i] = ((units.x_0[i, 1] > 0.5) ? 1 : 0)
         end
     else
-        println("Warning: Initial unit status units.x_0 not found or invalid. Assuming all units start offline (onoffinit=0).")
+        println("Warning: Initial unit status units.x_0 not found or invalid. Assuming all units start offline (onoffinit=0).",)
     end
     return onoffinit
 end

@@ -53,30 +53,15 @@
     # frequency_parameters dictionary as thermal units, while preserving the
     # wind-specific Fcmode/Kw/Rw/Mw/Dw/Tw fields.
     wind_bus = only(filter(bus -> get_number(bus) == 5, collect(get_components(ACBus, system30))))
-    wind_generator = RenewableDispatch(; 
-        name = "IEEE30 Wind Farm",
-        available = true,
-        bus = wind_bus,
-        active_power = 0.10,
-        reactive_power = 0.0,
-        rating = 0.20,
-        prime_mover_type = PrimeMovers.WT,
-        reactive_power_limits = nothing,
-        power_factor = 1.0,
-        operation_cost = RenewableGenerationCost(nothing),
-        base_power = get_base_power(system30),
-    )
+    wind_generator = RenewableDispatch(;
+        name = "IEEE30 Wind Farm", available = true, bus = wind_bus, active_power = 0.10, reactive_power = 0.0,
+        rating = 0.20, prime_mover_type = PrimeMovers.WT, reactive_power_limits = nothing, power_factor = 1.0,
+        operation_cost = RenewableGenerationCost(nothing), base_power = get_base_power(system30))
     add_component!(system30, wind_generator; skip_validation = true)
-    wind_frequency_parameters = Dict(
-        "IEEE30 Wind Farm" => (Fcmode = 1.0, Kw = 0.08, Rw = 0.10, Mw = 1.50, Dw = 0.40, Tw = 5.0),
-    )
-    data30_with_wind = load_uc_data(
-        input = :powersystems,
-        sys = system30,
-        scenario_limit = 1,
-        frequency_parameters = wind_frequency_parameters,
-        horizon = 4,
-    )
+    wind_frequency_parameters = Dict("IEEE30 Wind Farm" =>
+        (Fcmode = 1.0, Kw = 0.08, Rw = 0.10, Mw = 1.50, Dw = 0.40, Tw = 5.0))
+    data30_with_wind = load_uc_data(input = :powersystems, sys = system30, scenario_limit = 1,
+        frequency_parameters = wind_frequency_parameters, horizon = 4)
     @test data30_with_wind.NW == 1
     @test data30_with_wind.winds.Fcmode == [1.0]
     @test data30_with_wind.winds.Kw == [0.08]
@@ -89,27 +74,22 @@
     # not divide these values by the system base a second time.
     native_generators6 = sort(collect(get_components(ThermalStandard, system6)), by = get_name)
     native_lines6 = sort(collect(get_components(Line, system6)), by = get_name)
-    expected_pmax6 = Float64[
-        get_active_power_limits(generator).max > 0.0 ?
-        get_active_power_limits(generator).max : get_rating(generator)
-        for generator in native_generators6
-    ]
+    expected_pmax6 = Float64[if get_active_power_limits(generator).max > 0.0
+                                 get_active_power_limits(generator).max
+                             else
+                                 get_rating(generator)
+                             end
+                             for generator in native_generators6]
     @test data6.units.p_max == expected_pmax6
     @test data6.lines.p_max == Float64[get_rating(line) for line in native_lines6]
     @test maximum(data6.units.p_max) > 1.0
 
-    empty_winds = (
-        index = Int64[],
-        Fcmode = Float64[],
-        Kw = Float64[],
-        Rw = Float64[],
-        Mw = Float64[],
-        Dw = Float64[],
-        Tw = Float64[],
-        p_max = Float64[],
-    )
-    support_fn = isdefined(Main, :wind_frequency_capacity_support) ?
-        getfield(Main, :wind_frequency_capacity_support) :
+    empty_winds = (index = Int64[], Fcmode = Float64[], Kw = Float64[], Rw = Float64[],
+        Mw = Float64[], Dw = Float64[], Tw = Float64[], p_max = Float64[])
+    support_fn = if isdefined(Main, :wind_frequency_capacity_support)
+        getfield(Main, :wind_frequency_capacity_support)
+    else
         getfield(ModuleUnitCommitmentToolkit, :wind_frequency_capacity_support)
+    end
     @test support_fn(empty_winds) == (inertia = 0.0, damping = 0.0, primary = 0.0)
 end

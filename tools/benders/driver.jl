@@ -7,16 +7,9 @@
 include("setup.jl")
 
 using JuMP
-using ModuleUnitCommitmentToolkit:
-    calculate_gsdf,
-    linearizationfuelcurve,
-    calculate_initial_unit_status,
-    define_contingency_size,
-    define_decision_variables!,
-    set_objective!,
-    apply_scuc_constraints!,
-    uc_require_feasible_solution!,
-    build_uc_model
+using ModuleUnitCommitmentToolkit: calculate_gsdf, linearizationfuelcurve, calculate_initial_unit_status,
+                                   define_contingency_size, define_decision_variables!, set_objective!,
+                                   apply_scuc_constraints!, uc_require_feasible_solution!, build_uc_model
 
 scenario_limit = parse(Int64, get(ENV, "BENDERS_SCENARIO_LIMIT", "50"))
 setup = main(; scenario_limit = scenario_limit)
@@ -48,7 +41,8 @@ NW = Int64(length(winds.index))
 # behind both the ENV switch and multi-cut mode because the cut depends on a
 # mean-scenario subproblem aligned with per-scenario theta variables.
 jensen_subproblem_struct = if get(ENV, "BENDERS_ENABLE_JENSEN_CUT", "0") == "1" && config_param.consider_multi_cuts == 1
-    build_jensen_subproblem_for_mean_scenario(NT, NB, NL, NG, ND, NC, ND2, NW, units, winds, loads, lines, data_centers, psses, config_param)
+    build_jensen_subproblem_for_mean_scenario(
+        NT, NB, NL, NG, ND, NC, ND2, NW, units, winds, loads, lines, data_centers, psses, config_param)
 else
     nothing
 end
@@ -64,27 +58,22 @@ scenarios in one JuMP model. Keep it disabled for large production cases unless
 the goal is validation rather than decomposition performance.
 """
 
-function solve_fast_extensive_uc(NT, NB, NG, ND, NC, ND2, NS, NW, NL, units, loads, winds, lines, data_centers, psses, config_param, scenarios_prob)
+function solve_fast_extensive_uc(NT, NB, NG, ND, NC, ND2, NS, NW, NL, units, loads, winds,
+        lines, data_centers, psses, config_param, scenarios_prob)
     println("Starting fast extensive-form UC solve for Benders benchmark/convergence...")
     gsdf = calculate_gsdf(config_param, NL, units, lines, loads, NG, NB, ND)
     refcost, eachslope = linearizationfuelcurve(units, NG; num_segments = config_param.num_segments)
     onoffinit = calculate_initial_unit_status(units, NG)
     contingency_size = define_contingency_size(units, NG)
 
-    model = build_uc_model(;
-        silent = true,
-        attributes = (
-            "MIPGap" => parse(Float64, get(ENV, "BENDERS_FAST_MIP_GAP", "1e-4")),
-            "NumericFocus" => parse(Int64, get(ENV, "BENDERS_FAST_NUMERIC_FOCUS", "1")),
-        ),
-    )
+    model = build_uc_model(; silent = true,
+        attributes = ("MIPGap" => parse(Float64, get(ENV, "BENDERS_FAST_MIP_GAP", "1e-4")),
+            "NumericFocus" => parse(Int64, get(ENV, "BENDERS_FAST_NUMERIC_FOCUS", "1"))))
 
     define_decision_variables!(model, NT, NG, ND, NC, ND2, NS, NW, config_param)
     set_objective!(model, NT, NG, ND, NW, NS, units, config_param, scenarios_prob, refcost, eachslope)
-    apply_scuc_constraints!(
-        model, NT, NB, NL, NG, ND, NC, ND2, NS, NW,
-        units, loads, winds, lines, data_centers, psses, config_param, onoffinit, gsdf, contingency_size,
-    )
+    apply_scuc_constraints!(model, NT, NB, NL, NG, ND, NC, ND2, NS, NW, units, loads, winds, lines,
+        data_centers, psses, config_param, onoffinit, gsdf, contingency_size)
 
     optimize!(model)
     uc_require_feasible_solution!(model; context = "Fast extensive-form UC")
@@ -99,11 +88,10 @@ end
 
 # Execute the multiple-cut Benders Decomposition algorithm to solve the problem
 if get(ENV, "BENDERS_FAST_DIRECT_SOLVE", "0") == "1"
-    solve_fast_extensive_uc(NT, NB, NG, ND, NC, ND2, NS, NW, NL, units, loads, winds, lines, data_centers, psses, config_param, 1.0 / NS)
+    solve_fast_extensive_uc(
+        NT, NB, NG, ND, NC, ND2, NS, NW, NL, units, loads, winds, lines, data_centers, psses, config_param, 1.0 / NS)
 else
     multiple_benders_decomposition_scuc(
-        scuc_masterproblem, scuc_subproblem, master_model_struct, batch_sub_model_struct_dic,
-        winds, config_param, NG, NT, NW, ND, NL;
-        jensen_subproblem_struct = jensen_subproblem_struct,
-    )
+        scuc_masterproblem, scuc_subproblem, master_model_struct, batch_sub_model_struct_dic, winds,
+        config_param, NG, NT, NW, ND, NL; jensen_subproblem_struct = jensen_subproblem_struct)
 end

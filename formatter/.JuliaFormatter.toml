@@ -1,0 +1,72 @@
+# JuliaFormatter.jl configuration for ModuleUnitCommitmentToolkit.jl
+# Reference: https://domluna.github.io/JuliaFormatter.jl/stable/config/
+
+# Core style & layout
+# sciml: Packs long argument lists horizontally within the margin instead of exploding
+# every scalar parameter (NT, NG, NC, NS, ...) onto its own vertical line.
+style = "sciml"
+margin = 120
+sciml_margin_overrun = 20
+indent = 4
+normalize_line_endings = "unix"
+remove_extra_newlines = true
+# Required with SciMLStyle so closing `)` is not pulled behind trailing `# comments` on the last argument,
+# while still packing long single-line calls horizontally instead of exploding them one-arg-per-line.
+join_lines_based_on_source = true
+disallow_single_arg_nesting = true
+# Run up to 4 passes (SciML default) so wrapped expressions reach a fixed point in one run.
+max_iterations = 4
+
+# Control flow & function definitions
+always_for_in = true
+for_in_replacement = "in"
+always_use_return = true
+short_to_long_function_def = false
+long_to_short_function_def = false
+# Convert long a ? b : c expressions to if/else to keep nested calls readable.
+conditional_to_if = true
+# Preserve idiomatic guard clauses such as `cond && return ...`.
+short_circuit_to_if = false
+pipe_to_function_call = false
+import_to_using = false
+
+# Whitespace, punctuation & numerical readability
+whitespace_ops_in_indices = true
+whitespace_typedefs = true
+whitespace_in_kwargs = true
+surround_whereop_typeparameters = true
+trailing_comma = false
+trailing_zero = true
+separate_kwargs_with_semicolon = false
+
+# Safety for JuMP DSL macros and documentation
+# Avoid rewriting syntax inside macros such as @variable, @constraint, @objective.
+transform_syntax_in_macros = false
+format_docstrings = false
+format_markdown = false
+
+# Directories excluded from formatting (POSIX slashes for cross-platform matching)
+ignore = [
+    ".git/*",
+    ".julia/*",
+    ".pkg/*",
+    ".Pkg/*",
+    ".venv/*",
+    "venv/*",
+    "env/*",
+    ".codegraph/*",
+    ".kilo/*",
+    ".reasonix/*",
+    ".worktrees/*",
+    "node_modules/*",
+    "output/*",
+    "out/*",
+    "docs/build/*",
+    "docs/site/*",
+    "release/*",
+    "Release/*",
+    "dist/*",
+    "ref/*",
+    "dev/debug/*",
+    "Tools/backup/*",
+]

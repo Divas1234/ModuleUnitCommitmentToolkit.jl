@@ -41,26 +41,14 @@ end
 const config = UCConfig
 
 const _LEGACY_UCCONFIG_FIELDS = Dict{Symbol, Symbol}(
-    :is_NetWorkCon => :is_network_con,
-    :is_ThermalUnitCon => :is_thermal_unit_con,
-    :is_WindUnitCon => :is_wind_unit_con,
-    :is_SysticalCon => :is_system_con,
-    :is_PieceLinear => :is_piecewise_linear,
-    :is_NumSeg => :num_segments,
-    :is_Alpha => :alpha,
-    :is_Belta => :beta,
-    :is_CoalPrice => :coal_price,
-    :is_ActiveLoad => :is_active_load,
-    :is_WindIntegration => :is_wind_integration,
-    :is_LoadsCuttingCoefficient => :load_cutting_coefficient,
-    :is_WindsCuttingCoefficient => :wind_cutting_coefficient,
-    :is_MaxIterationsNum => :max_iterations,
-    :is_CalculPrecision => :calculation_precision,
-    :is_ConsiderDataCentra => :consider_data_center,
-    :is_ConsiderFrequencyControl => :consider_frequency_control,
-    :is_ConsiderBESS => :consider_bess,
-    :is_ConsiderMultiCUTs => :consider_multi_cuts,
-)
+    :is_NetWorkCon => :is_network_con, :is_ThermalUnitCon => :is_thermal_unit_con,
+    :is_WindUnitCon => :is_wind_unit_con, :is_SysticalCon => :is_system_con, :is_PieceLinear => :is_piecewise_linear,
+    :is_NumSeg => :num_segments, :is_Alpha => :alpha, :is_Belta => :beta, :is_CoalPrice => :coal_price,
+    :is_ActiveLoad => :is_active_load, :is_WindIntegration => :is_wind_integration,
+    :is_LoadsCuttingCoefficient => :load_cutting_coefficient, :is_WindsCuttingCoefficient => :wind_cutting_coefficient,
+    :is_MaxIterationsNum => :max_iterations, :is_CalculPrecision => :calculation_precision,
+    :is_ConsiderDataCentra => :consider_data_center, :is_ConsiderFrequencyControl => :consider_frequency_control,
+    :is_ConsiderBESS => :consider_bess, :is_ConsiderMultiCUTs => :consider_multi_cuts)
 
 function Base.getproperty(cfg::UCConfig, name::Symbol)
     canonical = get(_LEGACY_UCCONFIG_FIELDS, name, name)
@@ -94,27 +82,16 @@ model_env_float(name::String, default::Float64) = uc_env_float(name, default)
 
 function config_from_env()
     consider_bess = model_env_int("MODEL_CONSIDER_BESS", model_env_int("BENDERS_CONSIDER_BESS", model_env_int("CONSIDER_BESS", 0)))
-    return UCConfig(
-        model_env_int("MODEL_IS_NETWORK_CON", 1),
-        model_env_int("MODEL_IS_THERMAL_UNIT_CON", 1),
-        model_env_int("MODEL_IS_WIND_UNIT_CON", 1),
-        model_env_int("MODEL_IS_SYSTEM_CON", 1),
-        model_env_int("MODEL_IS_PIECE_LINEAR", 1),
-        model_env_int("MODEL_NUM_SEGMENTS", 3),
-        model_env_float("MODEL_ALPHA", 0.005),
-        model_env_float("MODEL_BETA", 0.005),
-        model_env_int("MODEL_COAL_PRICE", 1),
-        model_env_int("MODEL_IS_ACTIVE_LOAD", 1),
-        model_env_int("MODEL_IS_WIND_INTEGRATION", 1),
-        model_env_float("MODEL_LOAD_CUTTING_COEFFICIENT", 1e5),
+    return UCConfig(model_env_int("MODEL_IS_NETWORK_CON", 1), model_env_int("MODEL_IS_THERMAL_UNIT_CON", 1),
+        model_env_int("MODEL_IS_WIND_UNIT_CON", 1), model_env_int("MODEL_IS_SYSTEM_CON", 1),
+        model_env_int("MODEL_IS_PIECE_LINEAR", 1), model_env_int("MODEL_NUM_SEGMENTS", 3),
+        model_env_float("MODEL_ALPHA", 0.005), model_env_float("MODEL_BETA", 0.005),
+        model_env_int("MODEL_COAL_PRICE", 1), model_env_int("MODEL_IS_ACTIVE_LOAD", 1),
+        model_env_int("MODEL_IS_WIND_INTEGRATION", 1), model_env_float("MODEL_LOAD_CUTTING_COEFFICIENT", 1e5),
         model_env_float("MODEL_WIND_CUTTING_COEFFICIENT", 1e5),
-        model_env_int("MODEL_MAX_ITERATIONS_NUM", 50),
-        model_env_float("MODEL_CALCULATION_PRECISION", 0.01),
-        model_env_int("MODEL_CONSIDER_DATA_CENTER", 0),
-        model_env_int("MODEL_CONSIDER_FREQUENCY_CONTROL", 0),
-        consider_bess,
-        model_env_int("MODEL_CONSIDER_MULTI_CUTS", 1),
-    )
+        model_env_int("MODEL_MAX_ITERATIONS_NUM", 50), model_env_float("MODEL_CALCULATION_PRECISION", 0.01),
+        model_env_int("MODEL_CONSIDER_DATA_CENTER", 0), model_env_int("MODEL_CONSIDER_FREQUENCY_CONTROL", 0),
+        consider_bess, model_env_int("MODEL_CONSIDER_MULTI_CUTS", 1))
 end
 
 """
@@ -163,38 +140,23 @@ mutable struct ThermalUnits
     Rg::Vector{Float64}                   # Unit governor speed regulation or droop factor (p.u.)
     area::Vector{Int}                     # Frequency-control area ID (defaults to all 1)
 
-    function ThermalUnits(
-        index, locatebus, p_max, p_min, ramp_up, ramp_down, startup_ramp, shutdown_ramp,
-        min_up_time, min_down_time,
-        x_0, t_0, p_0, coeff_a, coeff_b, coeff_c, coeff_hot_startup, coeff_cold_startup, coeff_shutdown, cold_start_time_limit,
-        Hg, Dg, Kg, Fg, Tg, Rg;
-        t_1 = zeros(Float64, length(t_0)),
-        area = ones(Int, length(index)),
-    )
-        return new(
-            index, locatebus, p_max, p_min, ramp_up, ramp_down, startup_ramp, shutdown_ramp,
-            min_up_time, min_down_time, x_0, t_0, Float64.(t_1), p_0, coeff_a, coeff_b, coeff_c,
-            coeff_hot_startup, coeff_cold_startup, coeff_shutdown, cold_start_time_limit,
-            Hg, Dg, Kg, Fg, Tg, Rg, Int.(area),
-        )
+    function ThermalUnits(index, locatebus, p_max, p_min, ramp_up, ramp_down, startup_ramp, shutdown_ramp,
+            min_up_time, min_down_time, x_0, t_0, p_0, coeff_a, coeff_b, coeff_c, coeff_hot_startup,
+            coeff_cold_startup, coeff_shutdown, cold_start_time_limit, Hg, Dg, Kg, Fg,
+            Tg, Rg; t_1 = zeros(Float64, length(t_0)), area = ones(Int, length(index)))
+        return new(index, locatebus, p_max, p_min, ramp_up, ramp_down, startup_ramp, shutdown_ramp, min_up_time,
+            min_down_time, x_0, t_0, Float64.(t_1), p_0, coeff_a, coeff_b, coeff_c, coeff_hot_startup,
+            coeff_cold_startup, coeff_shutdown, cold_start_time_limit, Hg, Dg, Kg, Fg, Tg, Rg, Int.(area))
     end
 end
 
 const unit = ThermalUnits
 
 const _LEGACY_THERMAL_UNIT_FIELDS = Dict{Symbol, Symbol}(
-    :shut_up => :startup_ramp,
-    :shut_down => :shutdown_ramp,
-    :min_shutup_time => :min_up_time,
-    :min_shutdown_time => :min_down_time,
-    :coffi_a => :coeff_a,
-    :coffi_b => :coeff_b,
-    :coffi_c => :coeff_c,
-    :coffi_cold_shutup_1 => :coeff_hot_startup,
-    :coffi_cold_shutup_2 => :coeff_cold_startup,
-    :coffi_cold_shutdown_1 => :coeff_shutdown,
-    :coffi_cold_shutdown_2 => :cold_start_time_limit,
-)
+    :shut_up => :startup_ramp, :shut_down => :shutdown_ramp, :min_shutup_time => :min_up_time,
+    :min_shutdown_time => :min_down_time, :coffi_a => :coeff_a, :coffi_b => :coeff_b, :coffi_c => :coeff_c,
+    :coffi_cold_shutup_1 => :coeff_hot_startup, :coffi_cold_shutup_2 => :coeff_cold_startup,
+    :coffi_cold_shutdown_1 => :coeff_shutdown, :coffi_cold_shutdown_2 => :cold_start_time_limit)
 
 function Base.getproperty(u::ThermalUnits, name::Symbol)
     canonical = get(_LEGACY_THERMAL_UNIT_FIELDS, name, name)
@@ -281,8 +243,10 @@ struct DataCenters
     μ::Vector{Float64}                         # IT computational task service processing capability
     computational_power_tasks::Matrix{Float64} # Time-series IT task allocation matrix (ND2 x NT)
 
-    function DataCenters(index, locatebus, p_max, p_min, voltage_regulation, idle_power, sv_constant, λ, μ, computational_power_tasks)
-        return new(index, locatebus, p_max, p_min, voltage_regulation, idle_power, sv_constant, λ, μ, computational_power_tasks)
+    function DataCenters(index, locatebus, p_max, p_min, voltage_regulation,
+            idle_power, sv_constant, λ, μ, computational_power_tasks)
+        return new(index, locatebus, p_max, p_min, voltage_regulation,
+            idle_power, sv_constant, λ, μ, computational_power_tasks)
     end
 end
 

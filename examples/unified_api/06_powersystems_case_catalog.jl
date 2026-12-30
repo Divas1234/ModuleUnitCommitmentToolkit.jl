@@ -54,25 +54,16 @@ data = load_uc_data(input = :powersystems, case_name = CASE_ALIAS, scenario_limi
 println("Unified data dimensions: NB=$(data.NB), NG=$(data.NG), NL=$(data.NL), ND=$(data.ND), NT=$(data.NT)")
 
 if RUN_SOLVE
-    result = solve_uc(
-        algorithm = ALGORITHM,
+    result = solve_uc(algorithm = ALGORITHM,
         input = :powersystems,
         case_name = CASE_ALIAS,
         scenario_limit = SCENARIO_LIMIT,
         horizon = HORIZON,
-        calibration = (
-            MODEL_CONSIDER_BESS = false,
-            MODEL_CONSIDER_FREQUENCY_CONTROL = false,
-            MODEL_CONSIDER_DATA_CENTER = false,
-            CCG_INITIAL_SCENARIOS = 1,
-            CCG_SCENARIOS_PER_ITERATION = 1,
-            CCG_MAX_ITERATIONS = 1,
-            BENDERS_MAX_ITERATIONS = 1,
-            BENDERS_PARALLEL_SUBPROBLEMS = false,
-        ),
+        calibration = (MODEL_CONSIDER_BESS = false, MODEL_CONSIDER_FREQUENCY_CONTROL = false,
+            MODEL_CONSIDER_DATA_CENTER = false, CCG_INITIAL_SCENARIOS = 1, CCG_SCENARIOS_PER_ITERATION = 1,
+            CCG_MAX_ITERATIONS = 1, BENDERS_MAX_ITERATIONS = 1, BENDERS_PARALLEL_SUBPROBLEMS = false),
         output_dir = joinpath(PROJECT_ROOT, "output", "examples", "powersystems", case.alias, String(ALGORITHM)),
-        verbosity = :summary,
-    )
+        verbosity = :summary)
     print_uc_result(result; detail = true)
 else
     println("Set UC_RUN_SOLVE=1 to run ", ALGORITHM, " on ", CASE_ALIAS, ".")

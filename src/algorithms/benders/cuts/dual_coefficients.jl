@@ -42,18 +42,20 @@ function get_dual_constrs_coefficient(current_model::SCUC_Model, constrs, opti_t
             throw(ArgumentError("Unsupported constraint container type $(typeof(value)) for key $(key)"))
         end
 
-        x_coeff, x_sort_order, x_alignment_flag = get_x_coeff_vectors_from_constr(key, current_model.model, value, NT, NG)
-        u_coeff, u_sort_order, u_alignment_flag = get_u_coeff_vectors_from_constr(key, current_model.model, value, NT, NG)
-        v_coeff, v_sort_order, v_alignment_flag = get_v_coeff_vectors_from_constr(key, current_model.model, value, NT, NG)
+        x_coeff, x_sort_order, x_alignment_flag = get_x_coeff_vectors_from_constr(
+            key, current_model.model, value, NT, NG)
+        u_coeff, u_sort_order, u_alignment_flag = get_u_coeff_vectors_from_constr(
+            key, current_model.model, value, NT, NG)
+        v_coeff, v_sort_order, v_alignment_flag = get_v_coeff_vectors_from_constr(
+            key, current_model.model, value, NT, NG)
 
         length(Set([x_sort_order, u_sort_order, v_sort_order])) <= 2 ||
-            error("Conflicting dual variable sort orders for constraint $(key): x=$(x_sort_order), u=$(u_sort_order), v=$(v_sort_order)")
+            error("Conflicting dual variable sort orders for constraint $(key): x=$(x_sort_order), u=$(u_sort_order), v=$(v_sort_order)",)
 
         dual_coeff = dual.(value)
 
         dual_results[key] = build_dual_cuts_expr_coefficient(;
-            rhs = rhs_constr,
-            x = (!isnothing(x_coeff) ? x_coeff = x_coeff[:, 1] : nothing),
+            rhs = rhs_constr, x = (!isnothing(x_coeff) ? x_coeff = x_coeff[:, 1] : nothing),
             u = (!isnothing(u_coeff) ? u_coeff = u_coeff[:, 1] : nothing),
             v = (!isnothing(v_coeff) ? v_coeff = v_coeff[:, 1] : nothing),
             x_sort_order = (!isnothing(x_sort_order) ? Int64(x_sort_order) : nothing),
@@ -62,9 +64,7 @@ function get_dual_constrs_coefficient(current_model::SCUC_Model, constrs, opti_t
             x_alignment_flag = (!isnothing(x_alignment_flag) ? x_alignment_flag : nothing),
             u_alignment_flag = (!isnothing(u_alignment_flag) ? u_alignment_flag : nothing),
             v_alignment_flag = (!isnothing(v_alignment_flag) ? v_alignment_flag : nothing),
-            dual_coeffVector = dual_coeff,
-            operator_associativity = operator_ass,
-        )
+            dual_coeffVector = dual_coeff, operator_associativity = operator_ass)
     end
 
     return dual_results

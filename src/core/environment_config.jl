@@ -1,12 +1,4 @@
-using JuMP,
-    MathOptInterface,
-    Gurobi,
-    DelimitedFiles,
-    DataFrames,
-    Distributions,
-    CSV,
-    Random,
-    DataStructures
+using JuMP, MathOptInterface, Gurobi, DelimitedFiles, DataFrames, Distributions, CSV, Random, DataStructures
 
 # Plotting backends are loaded by the visualization scripts that need them.
 # Importing Plots here pulls GR and FFMPEG during `using ModuleUnitCommitmentToolkit`
