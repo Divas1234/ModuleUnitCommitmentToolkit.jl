@@ -13,6 +13,7 @@ PCM is organized along two orthogonal modeling dimensions plus a full-horizon **
 - `tools/pcm/main.jl` — Unified CLI & GUI entrypoint (`PCM_METHOD=...`).
 - `tools/pcm/example_run.jl` — Example runner supporting single methods and `--compare-all` / `--compare-fixed` against Benchmark.
 - `tools/pcm/benchmark/` — Multi-scale and multi-profile benchmark suite (`run_suite.jl`).
+- `tools/pcm/stress/run_disaggregation_stress.jl` — Multi-horizon (72/168/720/8760 h) disaggregation timing stress test comparing three LP methods plus exact self-balancing intra-group MILP. See `docs/benchmarks/stress_disaggregation_horizon_timing.md`.
 
 ## Quick Start
 ```bash

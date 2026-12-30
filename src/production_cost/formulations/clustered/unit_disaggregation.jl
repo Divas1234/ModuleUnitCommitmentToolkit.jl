@@ -5,7 +5,9 @@ import MathOptInterface as MOI
 export ClusterSpec, InitialUnitState, PhysicalUnitData, NetworkData, ClusterSchedule, AnonymousUnitPath, TrajectoryCheckResult,
 	   DisaggregationFeedback, UnitDisaggregationResult, check_cluster_trajectory_feasibility, decompose_state_flow_to_paths,
 	   assign_paths_to_physical_units, solve_unit_disaggregation, solve_exact_unit_disaggregation,
-	   run_cluster_disaggregation, validate_disaggregation
+	   run_cluster_disaggregation, validate_disaggregation,
+	   DISAGGREGATION_STRESS_METHODS, solve_lp_fixed_global, solve_lp_fixed_cluster, solve_lp_relaxed_joint,
+	   solve_exact_self_balancing, disaggregate_with_method
 
 Base.@kwdef struct ClusterSpec
 	id::Int
@@ -632,4 +634,6 @@ function run_cluster_disaggregation(clusters, schedules, initial, units, network
 	r=solve_unit_disaggregation(schedules, assigned, units; network_data = network, optimizer = optimizer, tolerance = tolerance)
 	(feasible = r.feasible, checks = checks, result = r, feedback = r.feedback)
 end
+
+include("lp_disaggregation.jl")
 end
