@@ -1,6 +1,9 @@
 # ModuleUnitCommitmentToolkit.jl 文档中心
 
-本目录提供参考 [JuMP.jl 官方文档结构](https://jump.dev/JuMP.jl/stable/) 组织的完整中文教程与参考文档，既可以直接在 GitHub / IDE 中阅读 Markdown 源文件，也可以通过 [Documenter.jl](https://documenter.juliadocs.org/) 构建为静态 HTML 文档站。
+本目录参考 [JuMP.jl 官方文档架构](https://jump.dev/JuMP.jl/stable/)，采用 **[Literate.jl](https://fredrikekre.github.io/Literate.jl/) + [Documenter.jl](https://documenter.juliadocs.org/)** 构建完整的中文教程与参考文档：
+
+- 所有包含 Julia 实战代码的教程均以 **Literate.jl 可执行 `.jl` 文件**作为单一事实源（Single Source of Truth）；
+- 既可以直接运行 `julia --project=. docs/src/tutorials/.../*.jl`，也可以通过 `docs/make.jl` 一键编译为 Documenter Markdown / HTML 文档站与 Jupyter Notebook (`.ipynb`)。
 
 ## 文档导航
 
@@ -9,25 +12,25 @@
 - [我应该使用 ModuleUnitCommitmentToolkit.jl 吗？](src/should_i_use.md)
 - [安装与求解器配置指南](src/installation.md)
 
-### 二、教程 (Tutorials)
+### 二、教程 (Tutorials — Literate.jl 驱动)
 - [教程总览与学习路径](src/tutorials/overview.md)
 - **快速入门 (Getting Started)**
-  1. [新手入门：第一次 SCUC 求解](src/tutorials/getting_started/getting_started_with_toolkit.md)
-  2. [多源数据加载与 PowerSystems.jl 集成](src/tutorials/getting_started/data_and_powersystems.md)
-  3. [配置体系、校准参数与结果报告](src/tutorials/getting_started/configuration_and_outputs.md)
-  4. [调试、诊断与性能调优](src/tutorials/getting_started/debugging_and_performance.md)
+  1. [新手入门：第一次 SCUC 求解](src/tutorials/getting_started/getting_started_with_toolkit.md)（[Literate 源码](src/tutorials/getting_started/getting_started_with_toolkit.jl)）
+  2. [多源数据加载与 PowerSystems.jl](src/tutorials/getting_started/data_and_powersystems.md)（[Literate 源码](src/tutorials/getting_started/data_and_powersystems.jl)）
+  3. [配置体系、校准参数与结果报告](src/tutorials/getting_started/configuration_and_outputs.md)（[Literate 源码](src/tutorials/getting_started/configuration_and_outputs.jl)）
+  4. [调试、诊断与性能调优](src/tutorials/getting_started/debugging_and_performance.md)（[Literate 源码](src/tutorials/getting_started/debugging_and_performance.jl)）
 - **物理建模 (Modeling)**
-  1. [安全约束机组组合 (SCUC) 与直流潮流网络](src/tutorials/modeling/scuc_and_network.md)
-  2. [储能系统 (BESS/PSS) 与柔性数据中心建模](src/tutorials/modeling/storage_and_data_centers.md)
-  3. [频率安全约束与 H–D 频率安全域 (FRSR)](src/tutorials/modeling/frequency_security_hd_region.md)
+  1. [安全约束机组组合与直流潮流网络](src/tutorials/modeling/scuc_and_network.md)（[Literate 源码](src/tutorials/modeling/scuc_and_network.jl)）
+  2. [储能系统 (BESS/PSS) 与柔性数据中心](src/tutorials/modeling/storage_and_data_centers.md)（[Literate 源码](src/tutorials/modeling/storage_and_data_centers.jl)）
+  3. [频率安全约束与 H–D 频率安全域](src/tutorials/modeling/frequency_security_hd_region.md)（[Literate 源码](src/tutorials/modeling/frequency_security_hd_region.jl)）
 - **求解算法 (Algorithms)**
-  1. [扩展型基准与多算法统一对比](src/tutorials/algorithms/benchmark_and_comparison.md)
-  2. [强化多割 Benders 分解](src/tutorials/algorithms/benders_decomposition.md)
-  3. [列与约束生成 (C&CG) 与 Wasserstein 分布鲁棒优化 (DRO)](src/tutorials/algorithms/wasserstein_dro_ccg.md)
-  4. [2×2 正交生产成本模拟 (PCM)](src/tutorials/algorithms/production_cost_modeling.md)
+  1. [扩展型基准与多算法统一对比](src/tutorials/algorithms/benchmark_and_comparison.md)（[Literate 源码](src/tutorials/algorithms/benchmark_and_comparison.jl)）
+  2. [强化多割 Benders 分解](src/tutorials/algorithms/benders_decomposition.md)（[Literate 源码](src/tutorials/algorithms/benders_decomposition.jl)）
+  3. [列与约束生成 (C&CG) 与 Wasserstein DRO](src/tutorials/algorithms/wasserstein_dro_ccg.md)（[Literate 源码](src/tutorials/algorithms/wasserstein_dro_ccg.jl)）
+  4. [2×2 正交生产成本模拟 (PCM)](src/tutorials/algorithms/production_cost_modeling.md)（[Literate 源码](src/tutorials/algorithms/production_cost_modeling.jl)）
 - **综合应用 (Applications)**
-  1. [IEEE 30 节点含风电、调频与数据中心完整实战](src/tutorials/applications/ieee30_end_to_end.md)
-  2. [本地 Web 控制台与批量实验工作流](src/tutorials/applications/web_dashboard.md)
+  1. [IEEE 30 节点含风电、调频与数据中心实战](src/tutorials/applications/ieee30_end_to_end.md)（[Literate 源码](src/tutorials/applications/ieee30_end_to_end.jl)）
+  2. [本地 Web 控制台与批量实验流](src/tutorials/applications/web_dashboard.md)
 
 ### 三、使用手册 (Manual)
 - [模型、求解器与统一调度](src/manual/models_and_solvers.md)
@@ -43,9 +46,9 @@
 
 ---
 
-## 本地构建 HTML 文档（可选）
+## 使用 Literate.jl + Documenter.jl 构建文档
 
-如果你希望使用 Documenter.jl 生成带侧边栏与搜索功能的本地 HTML 网站：
+### 1. 初始化文档环境（仅首次需要）
 
 ```bash
 julia --project=docs -e '
@@ -53,10 +56,29 @@ julia --project=docs -e '
     Pkg.develop(PackageSpec(path = pwd()))
     Pkg.instantiate()
 '
+```
+
+### 2. 快速编译 Markdown 与 HTML 站点（默认不执行求解器）
+
+```bash
 julia --project=docs docs/make.jl
 ```
 
-构建完成后，打开 `docs/build/index.html` 即可浏览。
+### 3. 执行全部 Literate 教程并嵌入真实运行输出（需可用求解器）
+
+```bash
+DOCS_EXECUTE_LITERATE=true julia --project=docs docs/make.jl
+```
+
+### 4. 同步导出 Jupyter Notebook (`.ipynb`)
+
+```bash
+DOCS_BUILD_NOTEBOOKS=true julia --project=docs docs/make.jl
+```
+
+构建完成后，在浏览器中打开 `docs/build/index.html` 即可浏览完整文档站（`docs/build/` 已列入 `.gitignore`）。
+
+---
 
 ## 历史专题文档
 

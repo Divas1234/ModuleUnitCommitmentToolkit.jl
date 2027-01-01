@@ -31,13 +31,13 @@ function literate_tutorials(;
         for file in sort(files)
             endswith(file, ".jl") || continue
             input_path = joinpath(root, file)
-            Literate.markdown(
-                input_path,
-                root;
-                documenter = true,
-                execute = execute,
-                credit = true,
-            )
+            # 当 execute = false 时输出标准 ```julia 代码块，避免 Documenter 的 @example
+            # 在无求解器或快速文档构建时触发全部 MILP/PCM 求解；
+            # 当 DOCS_EXECUTE_LITERATE=true 时由 Literate 执行并嵌入真实输出。
+            md_kwargs = execute ?
+                (; flavor = Literate.DocumenterFlavor(), execute = true, credit = true) :
+                (; flavor = Literate.DocumenterFlavor(), execute = false, codefence = "```julia" => "```", credit = true)
+            Literate.markdown(input_path, root; md_kwargs...)
             if notebooks
                 Literate.notebook(
                     input_path,
@@ -100,12 +100,17 @@ const PAGES = [
     ],
 ]
 
+const IS_CI = get(ENV, "CI", "false") == "true"
+
 makedocs(;
     modules = [ModuleUnitCommitmentToolkit],
     sitename = "ModuleUnitCommitmentToolkit.jl",
     authors = "YipingYUAN and contributors",
+    repo = Documenter.Remotes.GitHub("Divas1234", "ModuleUnitCommitmentToolkit.jl"),
+    remotes = IS_CI ? Dict() : nothing,
     format = Documenter.HTML(;
-        prettyurls = get(ENV, "CI", "false") == "true",
+        prettyurls = IS_CI,
+        repolink = "https://github.com/Divas1234/ModuleUnitCommitmentToolkit.jl",
         collapselevel = 2,
         sidebar_sitename = true,
         edit_link = "main",
