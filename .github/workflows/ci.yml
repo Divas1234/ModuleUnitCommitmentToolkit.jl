@@ -125,7 +125,7 @@ jobs:
           version: ${{ matrix.julia-version }}
 
       - name: Cache Julia artifacts
-        uses: julia-actions/cache@v2
+        uses: julia-actions/cache@v3
 
       - name: Validate Project.toml and parse all Julia source files
         run: |
@@ -167,7 +167,7 @@ jobs:
           version: "1"
 
       - name: Cache Julia artifacts
-        uses: julia-actions/cache@v2
+        uses: julia-actions/cache@v3
 
       - name: Install JuliaFormatter in a throwaway environment
         run: |
@@ -198,7 +198,7 @@ jobs:
           version: "1.10"
 
       - name: Cache Julia artifacts
-        uses: julia-actions/cache@v2
+        uses: julia-actions/cache@v3
 
       - name: Resolve & instantiate dependencies
         run: |
