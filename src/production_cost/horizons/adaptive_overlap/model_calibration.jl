@@ -13,7 +13,8 @@
 	online unit configurations, and overlap sizes, solving subproblems and calculating relative cost error.
 	"""
 
-function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lines::transmissionline, data_centers::data_centra, config_param::config,
+function sample_and_train_loss_models(
+        loads::load, winds::wind, units::unit, lines::transmissionline, data_centers::data_centra, config_param::config,
         storages::Any, scenarios_prob::Float64, hydros::hydro, exec_NT::Int64, min_overlap::Int64,
         max_overlap::Int64, NB::Int64, NG::Int64, ND::Int64, NC::Int64, ND2::Int64, NL::Int64, NH::Int64)
     println("\n" * "="^80)
@@ -57,8 +58,13 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
     else
         [0.90, 1.0, 1.10]
     end
-    overlap_sizes = training_mode == "fast_max_overlap" ? [max_overlap] :
-                    ml_training ? unique(sort([min_overlap, (min_overlap + max_overlap) ÷ 2, max_overlap])) : collect(min_overlap:max_overlap)
+    overlap_sizes = if training_mode == "fast_max_overlap"
+        [max_overlap]
+    elseif ml_training
+        unique(sort([min_overlap, (min_overlap + max_overlap) ÷ 2, max_overlap]))
+    else
+        collect(min_overlap:max_overlap)
+    end
 
     X_list = Vector{Float64}[]
     Y_list = Float64[]
@@ -77,19 +83,19 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
     withenv("PCM_USE_CLUSTERED_UC" => (training_formulation == "clustered" ? "true" : "false")) do
         task_local_storage(:is_sampling_running, true)
         try
-            for start_time ∈ start_time_candidates
+            for start_time in start_time_candidates
                 base_end_horizon = min(total_time_avail, start_time + exec_NT + max_overlap - 1)
                 base_NT = base_end_horizon - start_time + 1
                 base_NT >= exec_NT || continue
                 base_load_slice = sum(loads.load_curve[:, start_time:base_end_horizon]; dims = 1)[1, :]
                 total_wind_cap = sum(winds.p_max)
                 base_net_load = zeros(length(base_load_slice))
-                for t ∈ eachindex(base_load_slice)
+                for t in eachindex(base_load_slice)
                     avg_wind_factor = mean(winds.scenarios_curve[:, min(total_time_avail, start_time + t - 1)])
                     base_net_load[t] = base_load_slice[t] - total_wind_cap * avg_wind_factor
                 end
 
-                for l_scale ∈ load_scales
+                for l_scale in load_scales
                     target_capacity = max(mean(base_net_load) * l_scale * 1.15, 0.0)
                     ref_x_curr = load_following_commitment(units, target_capacity)
                     try
@@ -98,7 +104,8 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
                         ref_loads.load_curve = loads.load_curve[:, start_time:base_end_horizon] .* l_scale
                         ref_winds = deepcopy(winds)
                         ref_winds.scenarios_curve = winds.scenarios_curve[:, start_time:base_end_horizon]
-                        ref_results = each_period_scucmodel_modules(base_NT, NB, NG, ND, NC, ND2, ref_units, ref_loads, ref_winds,
+                        ref_results = each_period_scucmodel_modules(
+                            base_NT, NB, NG, ND, NC, ND2, ref_units, ref_loads, ref_winds,
                             lines, data_centers, config_param, storages, scenarios_prob, NL, 1, hydros, NH;
                             formulation = :standard)
                         if ref_results !== nothing && haskey(ref_results, "x₀")
@@ -109,10 +116,10 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
                     end
                     x_perturbations = ml_training ? [Float64.(units.x_0)] : [Float64.(units.x_0), ref_x_curr]
 
-                    for x_init ∈ x_perturbations
+                    for x_init in x_perturbations
                         mini_units = deepcopy(units)
                         mini_units.x_0 = copy(x_init)
-                        for i ∈ 1:NG
+                        for i in 1:NG
                             if mini_units.x_0[i] <= 0.5
                                 mini_units.p_0[i] = 0.0
                                 if units.x_0[i] > 0.5
@@ -144,24 +151,33 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
                         total_load_lookahead = sum(mini_loads.load_curve; dims = 1)[1, :]
                         total_wind_cap = sum(winds.p_max)
                         net_load_lookahead = zeros(length(total_load_lookahead))
-                        for t ∈ eachindex(total_load_lookahead)
+                        for t in eachindex(total_load_lookahead)
                             avg_wind_factor = mean(mini_winds.scenarios_curve[:, t])
                             net_load_lookahead[t] = total_load_lookahead[t] - total_wind_cap * avg_wind_factor
                         end
                         avg_net_load = mean(net_load_lookahead)
                         L_norm = clamp(avg_net_load / peak_load, 0.0, 1.0)
                         sigma_load_sample = length(total_load_lookahead) > 1 ? Float64(std(total_load_lookahead)) : 0.0
-                        wind_ramps_sample = [abs(mini_winds.scenarios_curve[s, t + 1] - mini_winds.scenarios_curve[s, t])
-                                             for s ∈ 1:mini_winds.scenarios_nums, t ∈ 1:(total_NT_true - 1)]
+                        wind_ramps_sample = [abs(mini_winds.scenarios_curve[s, t + 1] -
+                                                 mini_winds.scenarios_curve[s, t])
+                                             for s in 1:mini_winds.scenarios_nums, t in 1:(total_NT_true - 1)]
                         R_wind_max_sample = isempty(wind_ramps_sample) ? 0.0 : Float64(maximum(wind_ramps_sample))
 
-                        online_rem = [mini_units.x_0[i] > 0.5 && mini_units.t_0[i] > 0 ?
-                                      max(0.0, mini_units.min_shutup_time[i] - mini_units.t_0[i]) : 0.0 for i ∈ 1:NG]
-                        offline_rem = [mini_units.x_0[i] <= 0.5 && mini_units.t_1[i] > 0 ?
-                                       max(0.0, mini_units.min_shutdown_time[i] - mini_units.t_1[i]) : 0.0 for i ∈ 1:NG]
+                        online_rem = [if mini_units.x_0[i] > 0.5 && mini_units.t_0[i] > 0
+                                          max(0.0, mini_units.min_shutup_time[i] - mini_units.t_0[i])
+                                      else
+                                          0.0
+                                      end
+                                      for i in 1:NG]
+                        offline_rem = [if mini_units.x_0[i] <= 0.5 && mini_units.t_1[i] > 0
+                                           max(0.0, mini_units.min_shutdown_time[i] - mini_units.t_1[i])
+                                       else
+                                           0.0
+                                       end
+                                       for i in 1:NG]
                         T_dwell_rem_sample = Float64(max(0.0, maximum(online_rem; init = 0.0), maximum(offline_rem; init = 0.0)))
 
-                        online_capacity = sum(units.p_max[i] * x_init[i] for i ∈ 1:NG)
+                        online_capacity = sum(units.p_max[i] * x_init[i] for i in 1:NG)
                         U_norm = clamp(online_capacity / total_capacity, 0.0, 1.0)
                         X_delta_norm, X_switch_ratio = commitment_boundary_deviation(units, x_init, ref_x_curr)
                         extra_features_by_key[(L_norm, U_norm, X_delta_norm, X_switch_ratio)] = (
@@ -170,7 +186,8 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
 
                         res_true = nothing
                         try
-                            res_true = each_period_scucmodel_modules(total_NT_true, NB, NG, ND, NC, ND2, mini_units, mini_loads, mini_winds,
+                            res_true = each_period_scucmodel_modules(
+                                total_NT_true, NB, NG, ND, NC, ND2, mini_units, mini_loads, mini_winds,
                                 lines, data_centers, config_param, storages, scenarios_prob, NL, 1, hydros, NH;
                                 formulation = training_formulation_sym)
                         catch e
@@ -184,7 +201,8 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
 
                         committed_res_true = truncate_and_commit_results(res_true, exec_NT)
                         committed_cost_true = compute_committed_cost(
-                            committed_res_true, exec_NT, mini_units, mini_loads, mini_winds, lines, data_centers, config_param, 1, hydros, scenarios_prob)
+                            committed_res_true, exec_NT, mini_units, mini_loads, mini_winds, lines,
+                            data_centers, config_param, 1, hydros, scenarios_prob)
                         C_true = committed_cost_true[1]
                         if C_true <= 1.0
                             continue
@@ -194,7 +212,7 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
 
                         #%% Evaluate each candidate overlap size
 
-                        for H ∈ overlap_sizes
+                        for H in overlap_sizes
                             total_NT_H = min(total_NT_true, exec_NT + H)
                             res_H = nothing
                             if total_NT_H == total_NT_true
@@ -202,7 +220,8 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
                                 res_H = res_true
                             else
                                 try
-                                    res_H = each_period_scucmodel_modules(total_NT_H, NB, NG, ND, NC, ND2, mini_units, mini_loads, mini_winds, lines,
+                                    res_H = each_period_scucmodel_modules(
+                                        total_NT_H, NB, NG, ND, NC, ND2, mini_units, mini_loads, mini_winds, lines,
                                         data_centers, config_param, storages, scenarios_prob, NL, 1, hydros, NH;
                                         formulation = training_formulation_sym)
                                 catch e
@@ -217,7 +236,8 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
 
                             committed_res_H = truncate_and_commit_results(res_H, exec_NT)
                             committed_cost_H = compute_committed_cost(
-                                committed_res_H, exec_NT, mini_units, mini_loads, mini_winds, lines, data_centers, config_param, 1, hydros, scenarios_prob)
+                                committed_res_H, exec_NT, mini_units, mini_loads, mini_winds, lines,
+                                data_centers, config_param, 1, hydros, scenarios_prob)
                             C_H = committed_cost_H[1]
 
                             # Accuracy loss combines cost deviation and commitment
@@ -225,7 +245,8 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
                             # overlaps look acceptable even when they leave a
                             # different terminal commitment for the next interval.
                             cost_loss = abs(C_H - C_true) / C_true
-                            state_loss, switch_loss = commitment_boundary_deviation(units, committed_res_H["x₀"][:, exec_NT], committed_res_true["x₀"][:, exec_NT])
+                            state_loss, switch_loss = commitment_boundary_deviation(
+                                units, committed_res_H["x₀"][:, exec_NT], committed_res_true["x₀"][:, exec_NT])
                             loss_val = cost_loss + 0.05 * state_loss + 0.02 * switch_loss
 
                             # Record sample
@@ -254,7 +275,7 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
     try
         X_reg = zeros(length(Y_list), 6)
         Y_reg = zeros(length(Y_list))
-        for k ∈ eachindex(Y_list)
+        for k in eachindex(Y_list)
             X_reg[k, :] = [1.0, X_list[k][1], X_list[k][2], X_list[k][3], X_list[k][4], X_list[k][5]]
             Y_reg[k] = log(max(Y_list[k], 1e-6))
         end
@@ -274,7 +295,7 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
     try
         X_nn = zeros(length(Y_list), 5)
         Y_nn = zeros(length(Y_list))
-        for k ∈ 1:length(Y_list)
+        for k in 1:length(Y_list)
             X_nn[k, :] = [X_list[k][1], X_list[k][2], X_list[k][3], X_list[k][4], X_list[k][5] / 12.0]
             Y_nn[k] = Y_list[k]
         end
@@ -291,7 +312,7 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
     # 3. Fit CART Decision Tree and update OverlapPredictor & cache
     try
         groups = Dict{Tuple{Float64, Float64, Float64, Float64}, Vector{Tuple{Float64, Float64}}}()
-        for k ∈ eachindex(Y_list)
+        for k in eachindex(Y_list)
             key = (X_list[k][1], X_list[k][2], X_list[k][3], X_list[k][4])
             H_val = X_list[k][5]
             loss_val = Y_list[k]
@@ -300,10 +321,10 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
 
         rows = NamedTuple[]
         epsilon_target = 0.01
-        for (key, h_losses) ∈ groups
+        for (key, h_losses) in groups
             sort!(h_losses; by = x -> x[1])
-            best_H = maximum(x[1] for x ∈ h_losses)
-            for (H_val, loss_val) ∈ h_losses
+            best_H = maximum(x[1] for x in h_losses)
+            for (H_val, loss_val) in h_losses
                 if loss_val <= epsilon_target
                     best_H = H_val
                     break
@@ -326,11 +347,19 @@ function sample_and_train_loss_models(loads::load, winds::wind, units::unit, lin
         df_train = DataFrame(rows)
         if nrow(df_train) >= 4
             configured_root, expected_meta = lock(OverlapPredictor._PREDICTOR_LOCK) do
-                OverlapPredictor.TRAINING_CACHE_ROOT[], OverlapPredictor.EXPECTED_TRAINING_METADATA[]
+                return OverlapPredictor.TRAINING_CACHE_ROOT[], OverlapPredictor.EXPECTED_TRAINING_METADATA[]
             end
-            cache_root = configured_root !== nothing ? configured_root :
-                joinpath(isdefined(@__MODULE__, :uc_output_root) ? uc_output_root() :
-                    normpath(joinpath(@__DIR__, "..", "..", "..", "..", "output")), "ml_trainningdata_res")
+            cache_root = if configured_root !== nothing
+                configured_root
+            else
+                joinpath(
+                    if isdefined(@__MODULE__, :uc_output_root)
+                        uc_output_root()
+                    else
+                        normpath(joinpath(@__DIR__, "..", "..", "..", "..", "output"))
+                    end,
+                    "ml_trainningdata_res")
+            end
             if expected_meta !== nothing
                 paths = AdaptiveOverlapTrainingCache.cache_paths(cache_root, expected_meta)
                 AdaptiveOverlapTrainingCache.save_cached_dataset(cache_root, df_train, expected_meta)

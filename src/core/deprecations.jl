@@ -27,5 +27,5 @@ const LEGACY_NAMING_MIGRATION = Dict{Symbol, Symbol}(
     :wind => :WindUnits,
     :boundrycondition => :boundary_condition,
     :shut_up => :startup_ramp,
-    :min_shutup_time => :min_up_time,
+    :min_shutup_time => :min_up_time
 )

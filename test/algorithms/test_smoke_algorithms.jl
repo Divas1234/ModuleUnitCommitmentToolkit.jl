@@ -3,7 +3,7 @@ using ModuleUnitCommitmentToolkit
 
 function quiet_solve(request::UCSolveRequest)
     return redirect_stdout(devnull) do
-        solve_uc(request)
+        return solve_uc(request)
     end
 end
 
@@ -15,7 +15,7 @@ end
         input = :excel,
         scenario_limit = 1,
         calibration = (BENCHMARK_UC_USE_DRO = 0, MODEL_CONSIDER_FREQUENCY_CONTROL = 0),
-        output_dir = joinpath(root, "benchmark"),
+        output_dir = joinpath(root, "benchmark")
     ))
     @test benchmark.algorithm == :benchmark
     @test benchmark.status == "OPTIMAL"
@@ -30,9 +30,9 @@ end
             CCG_SCENARIOS_PER_ITERATION = 1,
             CCG_MAX_ITERATIONS = 1,
             CCG_PARALLEL_RECOURSE = 0,
-            MODEL_CONSIDER_FREQUENCY_CONTROL = 0,
+            MODEL_CONSIDER_FREQUENCY_CONTROL = 0
         ),
-        output_dir = joinpath(root, "ccg"),
+        output_dir = joinpath(root, "ccg")
     ))
     @test ccg.algorithm == :ccg
     @test ccg.status in ("converged", "maximum_iterations")
@@ -44,9 +44,9 @@ end
         calibration = (
             BENDERS_MAX_ITERATIONS = 1,
             BENDERS_PARALLEL_SUBPROBLEMS = 0,
-            MODEL_CONSIDER_FREQUENCY_CONTROL = 0,
+            MODEL_CONSIDER_FREQUENCY_CONTROL = 0
         ),
-        output_dir = joinpath(root, "benders"),
+        output_dir = joinpath(root, "benders")
     ))
     @test benders.algorithm == :benders
     @test benders.status in ("converged", "maximum_iterations", "no_violated_cuts")

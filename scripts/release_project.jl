@@ -213,7 +213,8 @@ end
 
 function validate_options(options::ReleaseOptions)
     options.version !== nothing && options.bump !== nothing && die("Use either --version or --bump, not both.")
-    options.version === nothing && options.bump === nothing && die("Specify --version X.Y.Z or --bump patch|minor|major.")
+    options.version === nothing && options.bump === nothing &&
+        die("Specify --version X.Y.Z or --bump patch|minor|major.")
     options.push && !options.tag && die("--push requires a tag; remove --no-tag or do not use --push.")
     options.github_release && !options.push && die("--github-release requires --push.")
     return nothing

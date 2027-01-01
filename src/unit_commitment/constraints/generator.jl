@@ -38,7 +38,11 @@ function add_unit_operation_constraints!(scuc::Model, NT, NG, units, onoffinit)
         init_on = onoffinit[i] > 0.5
 
         elapsed_up = (init_on && has_t0) ? Float64(units.t_0[i]) : 0.0
-        L_up = (init_on && tu > 0 && elapsed_up > 0.0) ? min(NT, max(Int64(0), ceil(Int64, Float64(units.min_up_time[i]) - elapsed_up))) : Int64(0)
+        L_up = if (init_on && tu > 0 && elapsed_up > 0.0)
+            min(NT, max(Int64(0), ceil(Int64, Float64(units.min_up_time[i]) - elapsed_up)))
+        else
+            Int64(0)
+        end
         for t in 1:L_up
             push!(units_minuptime_constr, @constraint(scuc, x[i, t] >= 1.0))
         end
@@ -56,7 +60,11 @@ function add_unit_operation_constraints!(scuc::Model, NT, NG, units, onoffinit)
         else
             0.0
         end
-        L_down = (!init_on && td > 0 && elapsed_down > 0.0) ? min(NT, max(Int64(0), ceil(Int64, Float64(units.min_down_time[i]) - elapsed_down))) : Int64(0)
+        L_down = if (!init_on && td > 0 && elapsed_down > 0.0)
+            min(NT, max(Int64(0), ceil(Int64, Float64(units.min_down_time[i]) - elapsed_down)))
+        else
+            Int64(0)
+        end
         for t in 1:L_down
             push!(units_mindowntime_constr, @constraint(scuc, x[i, t] <= 0.0))
         end
@@ -73,8 +81,8 @@ function add_unit_operation_constraints!(scuc::Model, NT, NG, units, onoffinit)
 
     # --- Binary Variable Logic (State Transitions) ---
     # u[t] - v[t] = x[t] - x[t-1]
-    units_init_stateslogic_consist_constr =
-        @constraint(scuc, [i = 1:NG, t = 1:NT], u[i, t] - v[i, t] == x[i, t] - ((t == 1) ? onoffinit[i] : x[i, t - 1]))
+    units_init_stateslogic_consist_constr = @constraint(scuc, [i = 1:NG, t = 1:NT],
+        u[i, t] - v[i, t] == x[i, t] - ((t == 1) ? onoffinit[i] : x[i, t - 1]))
 
     # Prevent simultaneous startup and shutdown
     units_states_consist_constr = @constraint(scuc, [i = 1:NG, t = 1:NT], u[i, t] + v[i, t] <= 1)
@@ -118,16 +126,12 @@ function add_generator_power_constraints!(scuc::Model, NT, NG, NS, units)
     sr⁺ = scuc[:sr⁺]
     sr⁻ = scuc[:sr⁻]
 
-    units_minpower_constr = @constraint(
-        scuc,
+    units_minpower_constr = @constraint(scuc,
         [s = 1:NS, t = 1:NT],
-        pg₀[(1 + (s - 1) * NG):(s * NG), t] + sr⁺[(1 + (s - 1) * NG):(s * NG), t] .<= units.p_max[:, 1] .* x[:, t]
-    )
-    units_maxpower_constr = @constraint(
-        scuc,
+        pg₀[(1 + (s - 1) * NG):(s * NG), t] + sr⁺[(1 + (s - 1) * NG):(s * NG), t] .<= units.p_max[:, 1] .* x[:, t])
+    units_maxpower_constr = @constraint(scuc,
         [s = 1:NS, t = 1:NT],
-        pg₀[(1 + (s - 1) * NG):(s * NG), t] - sr⁻[(1 + (s - 1) * NG):(s * NG), t] .>= units.p_min[:, 1] .* x[:, t]
-    )
+        pg₀[(1 + (s - 1) * NG):(s * NG), t] - sr⁻[(1 + (s - 1) * NG):(s * NG), t] .>= units.p_min[:, 1] .* x[:, t])
     println("\t constraints: 5) generatos power limits\t\t\t\t\t done")
     return scuc, units_minpower_constr, units_maxpower_constr
 end
@@ -157,8 +161,7 @@ function add_ramp_constraints!(scuc::Model, NT, NG, NS, units, onoffinit)
     p_max = units.p_max
     p_min = units.p_min
 
-    units_upramp_constr = @constraint(
-        scuc,
+    units_upramp_constr = @constraint(scuc,
         [s = 1:NS, t = 1:NT],
         pg₀[(1 + (s - 1) * NG):(s * NG), t] - ((t == 1) ? units.p_0[:, 1] : pg₀[(1 + (s - 1) * NG):(s * NG), t - 1]) .<=
         ramp_up[:, 1] .* ((t == 1) ? onoffinit[:, 1] : x[:, t - 1]) +
@@ -166,27 +169,25 @@ function add_ramp_constraints!(scuc::Model, NT, NG, NS, units, onoffinit)
         p_max[:, 1] .* (ones(NG, 1) - x[:, t]) +
         (
             if ramp_violation⁺ === nothing
-                zeros(NG)
-            else
-                ramp_violation⁺[(1 + (s - 1) * NG):(s * NG), t]
-            end
-        )
-    )
+            zeros(NG)
+        else
+            ramp_violation⁺[(1 + (s - 1) * NG):(s * NG), t]
+        end
+        ))
 
-    units_downramp_constr = @constraint(
-        scuc,
+    units_downramp_constr = @constraint(scuc,
         [s = 1:NS, t = 1:NT],
         ((t == 1) ? units.p_0[:, 1] : pg₀[(1 + (s - 1) * NG):(s * NG), t - 1]) - pg₀[(1 + (s - 1) * NG):(s * NG), t] .<=
         ramp_down[:, 1] .* x[:, t] +
         shutdown_ramp[:, 1] .* v[:, t] +
-        p_max[:, 1] .* (ones(NG, 1) - ((t == 1) ? onoffinit[:, 1] : x[:, t - 1])) + (
+        p_max[:, 1] .* (ones(NG, 1) - ((t == 1) ? onoffinit[:, 1] : x[:, t - 1])) +
+        (
             if ramp_violation⁻ === nothing
-                zeros(NG)
-            else
-                ramp_violation⁻[(1 + (s - 1) * NG):(s * NG), t]
-            end
-        )
-    )
+            zeros(NG)
+        else
+            ramp_violation⁻[(1 + (s - 1) * NG):(s * NG), t]
+        end
+        ))
     println("\t constraints: 8) ramp-up/ramp-down constraints\t\t\t\t done")
     return scuc, units_upramp_constr, units_downramp_constr
 end
@@ -219,18 +220,14 @@ function add_pwl_constraints!(scuc::Model, NT, NG, NS, units)
 
     eachsegment = (p_max - p_min) / num_segments
 
-    units_pwlpower_sum_constr = @constraint(
-        scuc,
+    units_pwlpower_sum_constr = @constraint(scuc,
         [s = 1:NS, t = 1:NT, i = 1:NG],
-        pg₀[i + (s - 1) * NG, t] .== p_min[i, 1] * x[i, t] + sum(pgₖ[i + (s - 1) * NG, t, k] for k in 1:num_segments)
-    )
-    units_pwlblock_upbound_constr =
-        @constraint(scuc, [s = 1:NS, t = 1:NT, i = 1:NG, k = 1:num_segments], pgₖ[i + (s - 1) * NG, t, k] <= eachsegment[i, 1] * x[i, t])
-    units_pwlblock_dwbound_constr = @constraint(
-        scuc, # Ensure segments are non-negative
+        pg₀[i + (s - 1) * NG, t] .== p_min[i, 1] * x[i, t] + sum(pgₖ[i + (s - 1) * NG, t, k] for k in 1:num_segments))
+    units_pwlblock_upbound_constr = @constraint(scuc, [s = 1:NS, t = 1:NT, i = 1:NG, k = 1:num_segments],
+        pgₖ[i + (s - 1) * NG, t, k] <= eachsegment[i, 1] * x[i, t])
+    units_pwlblock_dwbound_constr = @constraint(scuc, # Ensure segments are non-negative
         [s = 1:NS, t = 1:NT, i = 1:NG, k = 1:num_segments],
-        pgₖ[i + (s - 1) * NG, t, k] >= 0
-    )
+        pgₖ[i + (s - 1) * NG, t, k] >= 0)
     println("\t constraints: 9) piece linearization constraints\t\t\t done")
     return scuc, units_pwlpower_sum_constr, units_pwlblock_upbound_constr, units_pwlblock_dwbound_constr
 end

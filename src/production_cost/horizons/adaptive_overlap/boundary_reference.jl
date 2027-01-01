@@ -12,7 +12,8 @@
 	input boundary state.
 	"""
 
-function commitment_boundary_deviation(units::unit, x_0_curr::AbstractVector{<:Real}, x_ref_curr::Union{Nothing, AbstractVector{<:Real}} = nothing)
+function commitment_boundary_deviation(
+        units::unit, x_0_curr::AbstractVector{<:Real}, x_ref_curr::Union{Nothing, AbstractVector{<:Real}} = nothing)
     NG = length(units.index)
     total_capacity = sum(units.p_max)
     if total_capacity <= 0.0
@@ -28,7 +29,8 @@ function commitment_boundary_deviation(units::unit, x_0_curr::AbstractVector{<:R
 end
 
 function commitment_deviation_decay_overlap(
-        X_delta_norm::Float64, X_switch_ratio::Float64, epsilon_state::Float64, min_overlap::Int64, max_overlap::Int64; alpha_state::Float64 = 0.25)
+        X_delta_norm::Float64, X_switch_ratio::Float64, epsilon_state::Float64,
+        min_overlap::Int64, max_overlap::Int64; alpha_state::Float64 = 0.25)
     A0 = clamp(max(X_delta_norm, X_switch_ratio), 0.0, 1.0)
     if A0 <= epsilon_state
         return min_overlap
@@ -58,7 +60,8 @@ function solve_local_reference_commitment(
     remaining_overlap = total_time_avail - (start_time + exec_NT - 1)
     reference_overlap = max(0, min(max_overlap, remaining_overlap))
     total_NT_ref = exec_NT + reference_overlap
-    ref_units, ref_loads, ref_winds = update_adaptive_boundary_conditions(1, NG, exec_NT, total_NT_ref, start_time, units, loads, winds, nothing)
+    ref_units, ref_loads, ref_winds = update_adaptive_boundary_conditions(
+        1, NG, exec_NT, total_NT_ref, start_time, units, loads, winds, nothing)
     # 局部参考解是统一的物理单机基准，不应随在线方法切换为聚类模型。
     # 否则 clustered_adaptive 会在每个窗口选择阶段额外执行一次聚类/解群，
     # 并把聚类近似误差反向写入 ML 边界特征。
@@ -79,7 +82,7 @@ function load_following_commitment(units::unit, target_capacity::Float64)
     x = zeros(Float64, NG)
     order = sortperm(units.p_max; rev = true)
     online_capacity = 0.0
-    for i ∈ order
+    for i in order
         x[i] = 1.0
         online_capacity += units.p_max[i]
         if online_capacity >= target_capacity

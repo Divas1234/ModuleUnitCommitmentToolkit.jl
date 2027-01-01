@@ -35,21 +35,21 @@ frequency_parameters = Dict(
     "Park City" => (H = 5.5, D = 0.121, K = 0.95, F = 0.35, T = 7.0, R = 0.06),
     "Alta" => (H = 3.5, D = 0.181, K = 0.98, F = 0.25, T = 9.0, R = 0.06),
     "Brighton" => (H = 5.0, D = 0.0, K = 0.0, F = 0.0, T = 0.0, R = 1.0),
-    "Sundance" => (H = 5.0, D = 0.0, K = 0.0, F = 0.0, T = 0.0, R = 1.0),
+    "Sundance" => (H = 5.0, D = 0.0, K = 0.0, F = 0.0, T = 0.0, R = 1.0)
 )
 
 # Power values in data_centers use MW; the bridge converts them to internal per-unit values.
 data_centers = [
     (
-        bus = 3,
-        p_max = 0.5,
-        p_min = 0.0,
-        idle_power = 0.0,
-        server_energy = 0.0,
-        lambda = 0.0,
-        mu = 1.0,
-        workload = fill(0.0, 24),
-    ),
+    bus = 3,
+    p_max = 0.5,
+    p_min = 0.0,
+    idle_power = 0.0,
+    server_energy = 0.0,
+    lambda = 0.0,
+    mu = 1.0,
+    workload = fill(0.0, 24)
+),
 ]
 
 result = solve_uc(
@@ -68,10 +68,10 @@ result = solve_uc(
         CCG_SCENARIOS_PER_ITERATION = 1,
         CCG_MAX_ITERATIONS = 1,
         BENDERS_MAX_ITERATIONS = 1,
-        BENDERS_PARALLEL_SUBPROBLEMS = false,
+        BENDERS_PARALLEL_SUBPROBLEMS = false
     ),
     output_dir = joinpath(PROJECT_ROOT, "output", "examples", "powersystems", String(ALGORITHM)),
-    verbosity = :silent,
+    verbosity = :silent
 )
 
 print_uc_result(result)

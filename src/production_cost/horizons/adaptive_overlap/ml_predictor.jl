@@ -26,8 +26,9 @@ const EXPECTED_TRAINING_METADATA = Ref{Any}(nothing)
 function configure_training_cache!(cache_root::AbstractString, expected_metadata::AbstractDict)
     lock(_PREDICTOR_LOCK) do
         TRAINING_CACHE_ROOT[] = String(cache_root)
-        EXPECTED_TRAINING_METADATA[] = Dict{String, String}(String(key) => string(value) for (key, value) in expected_metadata)
-        GLOBAL_MODEL[] = nothing
+        EXPECTED_TRAINING_METADATA[] = Dict{String, String}(String(key) => string(value)
+        for (key, value) in expected_metadata)
+        return GLOBAL_MODEL[] = nothing
     end
     return nothing
 end
@@ -45,7 +46,8 @@ function predict_tree(node::DecisionNode, x::Vector{Float64})::Float64
 end
 
 # Fit a Decision Tree recursively
-function fit_tree(X::Matrix{Float64}, Y::Vector{Float64}, depth::Int; max_depth::Int = 3, min_samples::Int = 4)::DecisionNode
+function fit_tree(
+        X::Matrix{Float64}, Y::Vector{Float64}, depth::Int; max_depth::Int = 3, min_samples::Int = 4)::DecisionNode
     n_samples, n_features = size(X)
     n_samples > 0 || throw(ArgumentError("Cannot fit decision tree on empty training set."))
 
@@ -98,8 +100,10 @@ function fit_tree(X::Matrix{Float64}, Y::Vector{Float64}, depth::Int; max_depth:
     end
 
     # Recursively build subtrees
-    left_child = fit_tree(X[best_left_idx, :], Y[best_left_idx], depth + 1; max_depth = max_depth, min_samples = min_samples)
-    right_child = fit_tree(X[best_right_idx, :], Y[best_right_idx], depth + 1; max_depth = max_depth, min_samples = min_samples)
+    left_child = fit_tree(
+        X[best_left_idx, :], Y[best_left_idx], depth + 1; max_depth = max_depth, min_samples = min_samples)
+    right_child = fit_tree(
+        X[best_right_idx, :], Y[best_right_idx], depth + 1; max_depth = max_depth, min_samples = min_samples)
 
     return DecisionNode(best_feat, best_thresh, 0.0, left_child, right_child)
 end
@@ -137,7 +141,8 @@ function train_model(csv_path::String; max_depth::Int = 3, min_samples::Int = 4)
 
     # Extract X (features) and Y (target optimal overlap), filtering missing/non-finite rows before Float64 conversion
     required_cols = [feature_names; ["To_star"]]
-    complete_rows = [all(col -> !ismissing(df[i, col]) && df[i, col] isa Real && isfinite(Float64(df[i, col])), required_cols) for i in 1:nrow(df)]
+    complete_rows = [all(col -> !ismissing(df[i, col]) && df[i, col] isa Real && isfinite(Float64(df[i, col])), required_cols)
+                     for i in 1:nrow(df)]
     df_valid = df[complete_rows, :]
     if nrow(df_valid) < min_samples
         error("Training dataset has only $(nrow(df_valid)) valid rows; at least $min_samples are required.")
@@ -148,7 +153,7 @@ function train_model(csv_path::String; max_depth::Int = 3, min_samples::Int = 4)
     # Fit the CART tree
     tree = fit_tree(X, Y, 0; max_depth = max_depth, min_samples = min_samples)
     lock(_PREDICTOR_LOCK) do
-        GLOBAL_MODEL[] = tree
+        return GLOBAL_MODEL[] = tree
     end
 
     println("Model training complete. Trained Tree Structure:")
@@ -168,24 +173,26 @@ end
 # Loader helper
 function _configured_dataset_path(csv_path::AbstractString)
     expected, configured_root = lock(_PREDICTOR_LOCK) do
-        EXPECTED_TRAINING_METADATA[], TRAINING_CACHE_ROOT[]
+        return EXPECTED_TRAINING_METADATA[], TRAINING_CACHE_ROOT[]
     end
     expected === nothing && return isfile(csv_path) ? csv_path : nothing
     cache_root = configured_root === nothing ? dirname(csv_path) : configured_root
     cached = AdaptiveOverlapTrainingCache.load_cached_dataset(
         cache_root;
         expected_metadata = expected,
-        required_columns = [:U_norm, :T_dwell_rem, :L_norm, :sigma_load, :R_wind_max, :X_delta_norm, :X_switch_ratio, :To_star],
-        min_samples = 4,
+        required_columns = [
+            :U_norm, :T_dwell_rem, :L_norm, :sigma_load, :R_wind_max, :X_delta_norm, :X_switch_ratio, :To_star],
+        min_samples = 4
     )
     return cached === nothing ? nothing : AdaptiveOverlapTrainingCache.cache_paths(cache_root, expected).dataset_path
 end
 
 function load_trained_model_or_fallback(
-    csv_path::String = normpath(joinpath(@__DIR__, "..", "..", "..", "..", "output", "details_schedule_results", "offline_training_dataset.csv")),
+        csv_path::String = normpath(joinpath(
+        @__DIR__, "..", "..", "..", "..", "output", "details_schedule_results", "offline_training_dataset.csv")),
 )
     existing = lock(_PREDICTOR_LOCK) do
-        GLOBAL_MODEL[]
+        return GLOBAL_MODEL[]
     end
     if existing !== nothing
         return existing

@@ -4,10 +4,10 @@ export solve_and_extract_results
 
 # Helper function to solve the model and extract results
 function solve_and_extract_results(
-    scuc::Model,
-    NT, NG, ND, NC, NW, NS, ND2,
-    scenarios_prob, eachslope, refcost, config_param, units, loads, winds, lines, data_centers;
-    NB::Union{Nothing, Int64} = nothing,
+        scuc::Model,
+        NT, NG, ND, NC, NW, NS, ND2,
+        scenarios_prob, eachslope, refcost, config_param, units, loads, winds, lines, data_centers;
+        NB::Union{Nothing, Int64} = nothing
 )
     resolved_NB = if NB !== nothing
         NB
@@ -45,7 +45,8 @@ function solve_and_extract_results(
         # β       = JuMP.value.(β)
 
         # Storage results (check if NC > 0)
-        pss_charge_p⁺, pss_charge_p⁻, pss_charge_state⁺, pss_charge_state⁻, pss_charge_cycle⁺, pss_charge_cycle⁻, pss_Qc = ntuple(_ -> nothing, 7)
+        pss_charge_p⁺, pss_charge_p⁻, pss_charge_state⁺, pss_charge_state⁻, pss_charge_cycle⁺, pss_charge_cycle⁻,
+        pss_Qc = ntuple(_ -> nothing, 7)
         if NC > 0 && config_param.consider_bess == 1
             pss_charge_p⁺ = JuMP.value.(scuc[:pc⁺])
             pss_charge_p⁻ = JuMP.value.(scuc[:pc⁻])
@@ -89,7 +90,7 @@ function solve_and_extract_results(
             "seq_sr⁺" => seq_sr⁺,
             "seq_sr⁻" => seq_sr⁻,
             "pᵨ" => pᵨ,
-            "pᵩ" => pᵩ,
+            "pᵩ" => pᵩ
         )
 
         if NC > 0 && config_param.consider_bess == 1
@@ -101,7 +102,7 @@ function solve_and_extract_results(
                 "pss_charge_state⁻" => pss_charge_state⁻,
                 "pss_charge_cycle⁺" => pss_charge_cycle⁺,
                 "pss_charge_cycle⁻" => pss_charge_cycle⁻,
-                "pss_Qc" => pss_Qc,
+                "pss_Qc" => pss_Qc
             )
         end
 
@@ -114,7 +115,7 @@ function solve_and_extract_results(
                 "dc_fv²λ" => dc_fv²λ_res,
                 "dc_fv²_plus" => dc_fv²_plus_res,
                 "dc_fv²_minus" => dc_fv²_minus_res,
-                "dc_fv²λ_plus" => dc_fv²λ_plus_res,
+                "dc_fv²λ_plus" => dc_fv²λ_plus_res
             )
         end
 
@@ -127,7 +128,7 @@ function solve_and_extract_results(
             units, loads, winds, lines, data_centers, config_param, scenarios_prob, su_cost, sd_cost,
             pgₖ, pg₀, x₀, u₀, v₀, seq_sr⁺, seq_sr⁻, pᵨ, pᵩ, eachslope, refcost,
             pss_charge_state⁺, pss_charge_state⁻, pss_charge_p⁺, pss_charge_p⁻, pss_Qc,
-            dc_p_res, dc_fv²_res, dc_fv²λ_res, dc_fv²_plus_res, dc_fv²_minus_res, dc_fv²λ_plus_res,
+            dc_p_res, dc_fv²_res, dc_fv²λ_res, dc_fv²_plus_res, dc_fv²_minus_res, dc_fv²λ_plus_res
         )
         push!(results, "cost_summary" => cost_summary)
 

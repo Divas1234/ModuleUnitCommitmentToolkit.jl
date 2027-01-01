@@ -18,11 +18,9 @@ function add_curtailment_constraints!(scuc::Model, NT, ND, NW, NS, loads, winds)
     load_curve = loads.load_curve
 
     winds_curt_constr = if NW > 0 && !isempty(Δpw)
-        @constraint(
-            scuc,
+        @constraint(scuc,
             winds_curt_constr_for_eachscenario[s = 1:NS, t = 1:NT],
-            Δpw[(1 + (s - 1) * NW):(s * NW), t] .<= winds.scenarios_curve[s, t] * wind_pmax[:, 1]
-        )
+            Δpw[(1 + (s - 1) * NW):(s * NW), t] .<= winds.scenarios_curve[s, t] * wind_pmax[:, 1])
     else
         Any[]
     end
@@ -79,26 +77,22 @@ function add_reserve_constraints!(scuc::Model, NT, NG, NC, NS, units, loads, win
 
     # Up-reserve constraint: Sum over all generators and storage discharge must meet a minimum requirement per running unit 'i'.
     # Sum generator reserve + storage discharge (if available)
-    sys_upreserve_constr = @constraint(
-        scuc,
+    sys_upreserve_constr = @constraint(scuc,
         [s = 1:NS, t = 1:NT, i = 1:NG],
         sum(sr⁺[(1 + (s - 1) * NG):(s * NG), t]) +
         (NC > 0 && pc⁻ !== nothing ? sum(pc⁻[(NC * (s - 1) + 1):(s * NC), t]) : 0.0) +
-        (reserve_shortage⁺ === nothing ? 0.0 : reserve_shortage⁺[s, t]) >= 0.5 * unit_pmax[i, 1] * x[i, t]
-    ) # max constraints reformulation
+        (reserve_shortage⁺ === nothing ? 0.0 : reserve_shortage⁺[s, t]) >= 0.5 * unit_pmax[i, 1] * x[i, t]) # max constraints reformulation
     #  Original formulation used 0.5, keeping it
 
     # Down-reserve constraint
     # Assuming 1.0 multiplier is intentional
     # Sum generator reserve + storage charge (if available)
-    sys_down_reserve_constr = @constraint(
-        scuc,
+    sys_down_reserve_constr = @constraint(scuc,
         [s = 1:NS, t = 1:NT],
         sum(sr⁻[(1 + (s - 1) * NG):(s * NG), t]) +
         (NC > 0 && pc⁺ !== nothing ? sum(pc⁺[(NC * (s - 1) + 1):(s * NC), t]) : 0.0) +
         (reserve_shortage⁻ === nothing ? 0.0 : reserve_shortage⁻[s, t]) >=
-        1.0 * (alpha_res * forcast_reserve[s, t] + beta_res * sum(load_curve[:, t]))
-    )
+        1.0 * (alpha_res * forcast_reserve[s, t] + beta_res * sum(load_curve[:, t])))
     println("\t constraints: 6) system reserves limits\t\t\t\t\t done")
     return scuc, sys_upreserve_constr, sys_down_reserve_constr
 end
@@ -132,33 +126,37 @@ function add_power_balance_constraints!(scuc::Model, NT, NG, ND, NC, NW, NS, loa
 
     # Base power balance without data centers
     if config_param.consider_bess == 0
-        common_balance = @expression(
-            scuc,
+        common_balance = @expression(scuc,
             [s = 1:NS, t = 1:NT],
             sum(pg₀[(1 + (s - 1) * NG):(s * NG), t]) +
-            (NW > 0 ? sum(winds.scenarios_curve[s, t] * wind_pmax[w, 1] - Δpw[(s - 1) * NW + w, t] for w in 1:NW) : 0.0) -
-            (ND > 0 ? sum(load_curve[d, t] - Δpd[(s - 1) * ND + d, t] for d in 1:ND) : 0.0)
-        ) # Net Load
+            (if NW > 0
+                sum(winds.scenarios_curve[s, t] * wind_pmax[w, 1] - Δpw[(s - 1) * NW + w, t] for w in 1:NW)
+            else
+                0.0
+            end) -
+            (ND > 0 ? sum(load_curve[d, t] - Δpd[(s - 1) * ND + d, t] for d in 1:ND) : 0.0)) # Net Load
     else
-        common_balance = @expression(
-            scuc,
+        common_balance = @expression(scuc,
             [s = 1:NS, t = 1:NT],
             sum(pg₀[(1 + (s - 1) * NG):(s * NG), t]) +
-            (NW > 0 ? sum(winds.scenarios_curve[s, t] * wind_pmax[w, 1] - Δpw[(s - 1) * NW + w, t] for w in 1:NW) : 0.0) -
+            (if NW > 0
+                sum(winds.scenarios_curve[s, t] * wind_pmax[w, 1] - Δpw[(s - 1) * NW + w, t] for w in 1:NW)
+            else
+                0.0
+            end) -
             (ND > 0 ? sum(load_curve[d, t] - Δpd[(s - 1) * ND + d, t] for d in 1:ND) : 0.0) + (
                 if NC > 0 && pc⁻ !== nothing
-                    sum(pc⁻[((s - 1) * NC + 1):(s * NC), t])
-                else
-                    0.0
-                end
+                sum(pc⁻[((s - 1) * NC + 1):(s * NC), t])
+            else
+                0.0
+            end
             ) - (
                 if NC > 0 && pc⁺ !== nothing
-                    sum(pc⁺[((s - 1) * NC + 1):(s * NC), t])
-                else
-                    0.0
-                end
-            )
-        )
+                sum(pc⁺[((s - 1) * NC + 1):(s * NC), t])
+            else
+                0.0
+            end
+            ))
     end
 
     sys_balance_constr = []
@@ -166,7 +164,9 @@ function add_power_balance_constraints!(scuc::Model, NT, NG, ND, NC, NW, NS, loa
     if dc_enabled
         dc_p = scuc[:dc_p]
         # Add data center load if considered
-        push!(sys_balance_constr, @constraint(scuc, [s = 1:NS, t = 1:NT], common_balance[s, t] - sum(dc_p[((s - 1) * ND2 + 1):(s * ND2), t]) == 0))
+        push!(sys_balance_constr,
+            @constraint(scuc, [s = 1:NS, t = 1:NT],
+                common_balance[s, t] - sum(dc_p[((s - 1) * ND2 + 1):(s * ND2), t]) == 0))
     else
         # Constraint without data center load
         push!(sys_balance_constr, @constraint(scuc, [s = 1:NS, t = 1:NT], common_balance[s, t] == 0))

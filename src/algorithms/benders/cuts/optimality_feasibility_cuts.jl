@@ -2,14 +2,12 @@ function add_optimitycut_constraints!(scuc_masterproblem::JuMP.Model, sub_model_
     x⁽⁰⁾ = iter_value[1]
     u⁽⁰⁾ = iter_value[2]
     v⁽⁰⁾ = iter_value[3]
-    cut_expr = @expression(
-        scuc_masterproblem,
+    cut_expr = @expression(scuc_masterproblem,
         ret.θ + sum(
-            ret.ray_x .* (scuc_masterproblem[:x] - x⁽⁰⁾) +
-            ret.ray_u .* (scuc_masterproblem[:u] - u⁽⁰⁾) +
-            ret.ray_v .* (scuc_masterproblem[:v] - v⁽⁰⁾),
-        )
-    )
+        ret.ray_x .* (scuc_masterproblem[:x] - x⁽⁰⁾) +
+        ret.ray_u .* (scuc_masterproblem[:u] - u⁽⁰⁾) +
+        ret.ray_v .* (scuc_masterproblem[:v] - v⁽⁰⁾),
+    ))
     if isdefined(@__MODULE__, :add_storage_reduced_cost_terms!)
         cut_expr = add_storage_reduced_cost_terms!(cut_expr, scuc_masterproblem, ret, Int64(get(ret, :scenario_id, 1)))
     end
@@ -21,14 +19,12 @@ function add_feasibilitycut_constraints!(scuc_masterproblem::JuMP.Model, sub_mod
     x⁽⁰⁾ = iter_value[1]
     u⁽⁰⁾ = iter_value[2]
     v⁽⁰⁾ = iter_value[3]
-    cut_expr = @expression(
-        scuc_masterproblem,
+    cut_expr = @expression(scuc_masterproblem,
         ret.dual_θ + sum(
-            ret.ray_x .* (scuc_masterproblem[:x] - x⁽⁰⁾) +
-            ret.ray_u .* (scuc_masterproblem[:u] - u⁽⁰⁾) +
-            ret.ray_v .* (scuc_masterproblem[:v] - v⁽⁰⁾),
-        )
-    )
+        ret.ray_x .* (scuc_masterproblem[:x] - x⁽⁰⁾) +
+        ret.ray_u .* (scuc_masterproblem[:u] - u⁽⁰⁾) +
+        ret.ray_v .* (scuc_masterproblem[:v] - v⁽⁰⁾),
+    ))
     if isdefined(@__MODULE__, :add_storage_reduced_cost_terms!)
         cut_expr = add_storage_reduced_cost_terms!(cut_expr, scuc_masterproblem, ret, Int64(get(ret, :scenario_id, 1)))
     end
@@ -38,17 +34,18 @@ function add_feasibilitycut_constraints!(scuc_masterproblem::JuMP.Model, sub_mod
 end
 
 function add_benders_multicuts_constraints!(
-    scuc_masterproblem::JuMP.Model,
-    sub_model_struct::SCUC_Model,
-    is_feasible,
-    dual_coeffs,
-    NG,
-    NT,
-    NW,
-    ND,
-    NL,
+        scuc_masterproblem::JuMP.Model,
+        sub_model_struct::SCUC_Model,
+        is_feasible,
+        dual_coeffs,
+        NG,
+        NT,
+        NW,
+        ND,
+        NL
 )
-    scuc_masterproblem, benders_cut = get_benders_cumulative_multicuts_expression(scuc_masterproblem, dual_coeffs, NG, NT, NW, ND, NL)
+    scuc_masterproblem, benders_cut = get_benders_cumulative_multicuts_expression(
+        scuc_masterproblem, dual_coeffs, NG, NT, NW, ND, NL)
 
     """
     		If the subproblem is feasible, we add an optimality cut

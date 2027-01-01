@@ -46,7 +46,7 @@ end
 function _uc_result_table(parameter, value)
     return DataFrame(
         parameter = String[string(item) for item in parameter],
-        value = Any[_uc_table_value(item) for item in value],
+        value = Any[_uc_table_value(item) for item in value]
     )
 end
 
@@ -56,7 +56,8 @@ function _uc_write_result_table(df::DataFrame, name::AbstractString, output_dir:
     return CSV.write(joinpath(result_dir, string(name, ".csv")), df)
 end
 
-function _uc_print_result_table(io::IO, title::AbstractString, name::AbstractString, df::DataFrame, output_dir::AbstractString)
+function _uc_print_result_table(
+        io::IO, title::AbstractString, name::AbstractString, df::DataFrame, output_dir::AbstractString)
     _uc_print_section(io, title)
     show(io, MIME("text/plain"), df; allrows = true, allcols = true)
     println(io)
@@ -75,10 +76,9 @@ end
 
 function _uc_print_data_summary(io::IO, data, output_dir::AbstractString)
     data === nothing && return nothing
-    fields = [
-        field for field in (:NB, :NG, :NL, :ND, :NT, :NW, :NS, :NC, :ND2, :full_scenario_probability)
-        if hasproperty(data, field)
-    ]
+    fields = [field
+              for field in (:NB, :NG, :NL, :ND, :NT, :NW, :NS, :NC, :ND2, :full_scenario_probability)
+              if hasproperty(data, field)]
     values = [getproperty(data, field) for field in fields]
     _uc_print_result_table(io, "Input data", "04_input_data", _uc_result_table(fields, values), output_dir)
 
@@ -91,41 +91,45 @@ function _uc_print_data_summary(io::IO, data, output_dir::AbstractString)
         "Effective model config",
         "05_effective_config",
         _uc_result_table(config_fields, config_values),
-        output_dir,
+        output_dir
     )
     return nothing
 end
 
 function _uc_print_model_summary(io::IO, model, output_dir::AbstractString)
     model === nothing && return nothing
-    fields = (:num_variables, :objective_value, :objective_bound, :relative_gap, :solve_time_seconds, :termination_status)
+    fields = (
+        :num_variables, :objective_value, :objective_bound, :relative_gap, :solve_time_seconds, :termination_status)
     values = [
         _uc_try(() -> JuMP.num_variables(model)),
         _uc_try(() -> JuMP.objective_value(model)),
         _uc_try(() -> JuMP.objective_bound(model)),
         _uc_try(() -> JuMP.relative_gap(model)),
         _uc_try(() -> JuMP.solve_time(model)),
-        _uc_try(() -> JuMP.termination_status(model)),
+        _uc_try(() -> JuMP.termination_status(model))
     ]
-    _uc_print_result_table(io, "Model and solver details", "06_model_solver", _uc_result_table(fields, values), output_dir)
+    _uc_print_result_table(
+        io, "Model and solver details", "06_model_solver", _uc_result_table(fields, values), output_dir)
     return nothing
 end
 
 function _uc_print_history(io::IO, history, output_dir::AbstractString)
     history isa AbstractVector || return nothing
     columns = (:iteration, :active_scenarios, :lower_bound, :upper_bound, :gap, :added_scenarios)
-    rows = [
-        [_uc_result_value(item, field, "-") for field in columns]
-        for item in history
-    ]
-    values = isempty(rows) ? [Any[] for _ in columns] : [Any[row[index] for row in rows] for index in eachindex(columns)]
+    rows = [[_uc_result_value(item, field, "-") for field in columns]
+            for item in history]
+    values = if isempty(rows)
+        [Any[] for _ in columns]
+    else
+        [Any[row[index] for row in rows] for index in eachindex(columns)]
+    end
     history_df = DataFrame(
         iteration = isempty(rows) ? Int[] : values[1],
         active_scenarios = isempty(rows) ? Any[] : [_uc_table_value(item) for item in values[2]],
         lower_bound = isempty(rows) ? Float64[] : values[3],
         upper_bound = isempty(rows) ? Float64[] : values[4],
         gap = isempty(rows) ? Float64[] : values[5],
-        added_scenarios = isempty(rows) ? String[] : [string(_uc_table_value(item)) for item in values[6]],
+        added_scenarios = isempty(rows) ? String[] : [string(_uc_table_value(item)) for item in values[6]]
     )
     _uc_print_result_table(io, "Iteration history", "07_iteration_history", history_df, output_dir)
     return nothing
@@ -195,7 +199,7 @@ function _uc_print_algorithm_details(io::IO, result, output_dir::AbstractString)
         "Algorithm diagnostics",
         "09_algorithm_diagnostics",
         _uc_result_table(parameters, diagnostic_values),
-        output_dir,
+        output_dir
     )
     return nothing
 end
@@ -224,7 +228,7 @@ function print_uc_result(result::UCSolveResult; io::IO = stdout, diagnostics::In
         "Request",
         "01_request",
         _uc_result_table((:algorithm, :input), (result.algorithm, result.input)),
-        result.output_dir,
+        result.output_dir
     )
     _uc_print_result_table(
         io,
@@ -237,17 +241,17 @@ function print_uc_result(result::UCSolveResult; io::IO = stdout, diagnostics::In
                 result.objective,
                 result.lower_bound,
                 result.gap,
-                result.runtime_seconds,
-            ),
+                result.runtime_seconds
+            )
         ),
-        result.output_dir,
+        result.output_dir
     )
     _uc_print_result_table(
         io,
         "Progress",
         "03_progress",
         _uc_result_table((:iterations, :active_scenarios), (resolved_iterations, active_scenarios)),
-        result.output_dir,
+        result.output_dir
     )
 
     if detail

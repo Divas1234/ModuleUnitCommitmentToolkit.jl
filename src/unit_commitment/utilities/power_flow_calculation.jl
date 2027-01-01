@@ -40,7 +40,8 @@ function linearpowerflow(units::unit, lines::transmissionline, loads::load, NG::
 
     M1 = M[1:NB .!= Note_slack, :]
     F_B1 = lu(B1; check = false)
-    issuccess(F_B1) || throw(ArgumentError("DC power flow susceptance matrix is singular (disconnected or unmapped bus)."))
+    issuccess(F_B1) ||
+        throw(ArgumentError("DC power flow susceptance matrix is singular (disconnected or unmapped bus)."))
     T1 = M1' / F_B1
     for k in 1:(NB - 1)
         T1[:, k] = T1[:, k] ./ lines.x

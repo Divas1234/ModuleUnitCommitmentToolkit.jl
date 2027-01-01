@@ -10,7 +10,7 @@ const _UC_ALGORITHM_ALIASES = Dict{String, Symbol}(
     "pcm_clustered" => :pcm_clustered,
     "pcm_adaptive_overlap" => :pcm_adaptive_overlap,
     "pcm_clustered_adaptive" => :pcm_clustered_adaptive,
-    "pcm_integrated" => :pcm_integrated,
+    "pcm_integrated" => :pcm_integrated
 )
 
 const _BUILTIN_UC_ALGORITHMS = (
@@ -21,7 +21,7 @@ const _BUILTIN_UC_ALGORITHMS = (
     :pcm_clustered,
     :pcm_adaptive_overlap,
     :pcm_clustered_adaptive,
-    :pcm_integrated,
+    :pcm_integrated
 )
 
 function _normalize_algorithm_key(name)
@@ -64,13 +64,13 @@ const _EXTRA_CALIBRATION_KEYS = Set{String}([
     "BENDERS_ENABLE_JENSEN_CUTS",
     "BENDERS_ENABLE_JENSEN_CUT",
     "BENDERS_JENSEN_MAX_GROUPS",
-    "BENDERS_ENABLE_FREQUENCY_LOGIC_CUTS",
+    "BENDERS_ENABLE_FREQUENCY_LOGIC_CUTS"
 ])
 
 const _CALIBRATION_KEY_SUGGESTIONS = Dict{String, String}(
     "MODEL_CONSIDER_WIND" => "MODEL_IS_WIND_UNIT_CON",
     "MODEL_NETWORK_CONSTRAINT" => "MODEL_IS_NETWORK_CON",
-    "MODEL_THERMAL_UNIT_CONSTRAINT" => "MODEL_IS_THERMAL_UNIT_CON",
+    "MODEL_THERMAL_UNIT_CONSTRAINT" => "MODEL_IS_THERMAL_UNIT_CON"
 )
 
 """
@@ -100,7 +100,13 @@ end
 
 function _calibration_pairs(calibration; validate_keys::Bool = false)
     calibration === nothing && return Pair{String, String}[]
-    entries = calibration isa NamedTuple ? pairs(calibration) : calibration isa AbstractDict ? pairs(calibration) : nothing
+    entries = if calibration isa NamedTuple
+        pairs(calibration)
+    elseif calibration isa AbstractDict
+        pairs(calibration)
+    else
+        nothing
+    end
     entries === nothing && throw(ArgumentError("calibration must be a NamedTuple, dictionary, or nothing"))
 
     valid_keys = validate_keys ? known_uc_calibration_keys() : nothing
@@ -110,7 +116,8 @@ function _calibration_pairs(calibration; validate_keys::Bool = false)
         validate_keys && _validate_calibration_key(normalized_key, valid_keys)
         value === nothing && throw(ArgumentError("calibration value for $(key) cannot be nothing"))
         value isa Bool && (value = value ? 1 : 0)
-        value isa Number || value isa AbstractString || throw(ArgumentError("calibration values must be scalar; $(key) has type $(typeof(value))"))
+        value isa Number || value isa AbstractString ||
+            throw(ArgumentError("calibration values must be scalar; $(key) has type $(typeof(value))"))
         push!(result, normalized_key => string(value))
     end
     return result
@@ -131,19 +138,19 @@ function _run_with_uc_context(fn::Function, calibration, output_dir; detailed::B
 end
 
 function UCInputSpec(;
-    input::Union{Symbol, AbstractString} = :excel,
-    scenario_limit::Int64 = 20,
-    use_powersystems::Union{Nothing, Bool} = nothing,
-    sys = nothing,
-    case_name = nothing,
-    case_category = MatpowerTestSystems,
-    case_dir::String = "",
-    data_center_buses::Vector{Int} = Int[],
-    data_center_pmax::Vector{Float64} = Float64[],
-    frequency_parameters = nothing,
-    data_centers = NamedTuple[],
-    horizon::Int64 = 24,
-    data_file::Union{Nothing, AbstractString} = nothing,
+        input::Union{Symbol, AbstractString} = :excel,
+        scenario_limit::Int64 = 20,
+        use_powersystems::Union{Nothing, Bool} = nothing,
+        sys = nothing,
+        case_name = nothing,
+        case_category = MatpowerTestSystems,
+        case_dir::String = "",
+        data_center_buses::Vector{Int} = Int[],
+        data_center_pmax::Vector{Float64} = Float64[],
+        frequency_parameters = nothing,
+        data_centers = NamedTuple[],
+        horizon::Int64 = 24,
+        data_file::Union{Nothing, AbstractString} = nothing
 )
     source = _normalize_input_source(input, use_powersystems, sys, case_name, case_dir)
     normalized_case_name = case_name === nothing ? nothing : String(case_name)
@@ -160,7 +167,7 @@ function UCInputSpec(;
         frequency_parameters,
         data_centers,
         horizon,
-        normalized_data_file,
+        normalized_data_file
     )
 end
 
@@ -177,30 +184,30 @@ function load_uc_data(spec::UCInputSpec)
         frequency_parameters = spec.frequency_parameters,
         data_centers = spec.data_centers,
         horizon = spec.horizon,
-        data_file = spec.data_file,
+        data_file = spec.data_file
     )
 end
 
 function UCSolveRequest(;
-    algorithm::Union{Symbol, AbstractString} = :benchmark,
-    input::Union{Symbol, AbstractString} = :excel,
-    use_powersystems::Union{Nothing, Bool} = nothing,
-    scenario_limit::Int64 = 20,
-    sys = nothing,
-    case_name = nothing,
-    case_category = MatpowerTestSystems,
-    case_dir::String = "",
-    data_center_buses::Vector{Int} = Int[],
-    data_center_pmax::Vector{Float64} = Float64[],
-    frequency_parameters = nothing,
-    data_centers = NamedTuple[],
-    horizon::Int64 = 24,
-    data_file::Union{Nothing, AbstractString} = nothing,
-    calibration = NamedTuple(),
-    output_dir = nothing,
-    verbosity = :detailed,
-    optimizer = nothing,
-    solver_options = nothing,
+        algorithm::Union{Symbol, AbstractString} = :benchmark,
+        input::Union{Symbol, AbstractString} = :excel,
+        use_powersystems::Union{Nothing, Bool} = nothing,
+        scenario_limit::Int64 = 20,
+        sys = nothing,
+        case_name = nothing,
+        case_category = MatpowerTestSystems,
+        case_dir::String = "",
+        data_center_buses::Vector{Int} = Int[],
+        data_center_pmax::Vector{Float64} = Float64[],
+        frequency_parameters = nothing,
+        data_centers = NamedTuple[],
+        horizon::Int64 = 24,
+        data_file::Union{Nothing, AbstractString} = nothing,
+        calibration = NamedTuple(),
+        output_dir = nothing,
+        verbosity = :detailed,
+        optimizer = nothing,
+        solver_options = nothing
 )
     _calibration_pairs(calibration; validate_keys = true)
     return UCSolveRequest(
@@ -218,13 +225,13 @@ function UCSolveRequest(;
             frequency_parameters = frequency_parameters,
             data_centers = data_centers,
             horizon = horizon,
-            data_file = data_file,
+            data_file = data_file
         ),
         calibration,
         output_dir === nothing ? nothing : String(output_dir),
         _normalize_uc_verbosity(verbosity),
         optimizer,
-        solver_options,
+        solver_options
     )
 end
 
@@ -238,7 +245,7 @@ function _solve_benders_unified(request::UCSolveRequest)
             request.output_dir,
             request.verbosity,
             request.optimizer,
-            request.solver_options,
+            request.solver_options
         )
         return _solve_uc_selected(fast_request)
     end
@@ -254,7 +261,7 @@ function _solve_benders_unified(request::UCSolveRequest)
         frequency_parameters = input.frequency_parameters,
         data_centers = input.data_centers,
         horizon = input.horizon,
-        data_file = input.data_file,
+        data_file = input.data_file
     )
 
     decomposition_result = multiple_benders_decomposition_scuc(
@@ -270,7 +277,7 @@ function _solve_benders_unified(request::UCSolveRequest)
         setup.ND,
         setup.NL;
         jensen_subproblem_groups = setup.jensen_groups,
-        units = setup.units,
+        units = setup.units
     )
     if setup.config_param.consider_frequency_control == 1 &&
        frequency_model_mode() in (:hd_region, :hybrid) &&
@@ -281,7 +288,7 @@ function _solve_benders_unified(request::UCSolveRequest)
             setup.winds,
             decomposition_result.incumbent.x;
             output_dir = uc_scheduling_output_dir("benders"),
-            file_prefix = uc_schedule_file_prefix("benders", setup.NS),
+            file_prefix = uc_schedule_file_prefix("benders", setup.NS)
         )
     end
     return merge(decomposition_result, (data = setup.data,))
@@ -290,70 +297,72 @@ end
 function _solve_uc_selected(request::UCSolveRequest)
     return with_solver_options(request.solver_options) do
         return with_uc_optimizer(request.optimizer) do
-        algorithm = request.algorithm
-        input = request.input
-        if algorithm == :benchmark
-            source = input.source
-            if source == :excel
-                return solve_benchmark_uc(;
+            algorithm = request.algorithm
+            input = request.input
+            if algorithm == :benchmark
+                source = input.source
+                if source == :excel
+                    return solve_benchmark_uc(;
+                        scenario_limit = input.scenario_limit,
+                        horizon = input.horizon,
+                        data_file = input.data_file
+                    )
+                elseif source == :powersystems_csv
+                    return solve_benchmark_uc_powersystems(
+                        input.sys,
+                        input.case_dir;
+                        scenario_limit = input.scenario_limit,
+                        data_center_buses = input.data_center_buses,
+                        data_center_pmax = input.data_center_pmax,
+                        frequency_parameters = input.frequency_parameters,
+                        data_centers = input.data_centers,
+                        horizon = input.horizon
+                    )
+                elseif input.case_name !== nothing
+                    return solve_benchmark_uc_powersystems(
+                        input.case_name;
+                        case_category = input.case_category,
+                        scenario_limit = input.scenario_limit,
+                        data_center_buses = input.data_center_buses,
+                        data_center_pmax = input.data_center_pmax,
+                        frequency_parameters = input.frequency_parameters,
+                        data_centers = input.data_centers,
+                        horizon = input.horizon
+                    )
+                else
+                    input.sys === nothing &&
+                        throw(ArgumentError("sys or case_name is required when input=:powersystems"))
+                    return solve_benchmark_uc_powersystems(
+                        input.sys;
+                        scenario_limit = input.scenario_limit,
+                        data_center_buses = input.data_center_buses,
+                        data_center_pmax = input.data_center_pmax,
+                        frequency_parameters = input.frequency_parameters,
+                        data_centers = input.data_centers,
+                        horizon = input.horizon
+                    )
+                end
+            elseif algorithm == :ccg
+                return solve_ccg_unit_commitment(;
+                    input = input.source,
                     scenario_limit = input.scenario_limit,
-                    horizon = input.horizon,
-                    data_file = input.data_file,
-                )
-            elseif source == :powersystems_csv
-                return solve_benchmark_uc_powersystems(
-                    input.sys,
-                    input.case_dir;
-                    scenario_limit = input.scenario_limit,
-                    data_center_buses = input.data_center_buses,
-                    data_center_pmax = input.data_center_pmax,
-                    frequency_parameters = input.frequency_parameters,
-                    data_centers = input.data_centers,
-                    horizon = input.horizon,
-                )
-            elseif input.case_name !== nothing
-                return solve_benchmark_uc_powersystems(
-                    input.case_name;
+                    sys = input.sys,
+                    case_name = input.case_name,
                     case_category = input.case_category,
-                    scenario_limit = input.scenario_limit,
+                    case_dir = input.case_dir,
                     data_center_buses = input.data_center_buses,
                     data_center_pmax = input.data_center_pmax,
                     frequency_parameters = input.frequency_parameters,
                     data_centers = input.data_centers,
                     horizon = input.horizon,
+                    data_file = input.data_file
                 )
+            elseif algorithm in
+                   (:pcm_standard, :pcm_clustered, :pcm_adaptive_overlap, :pcm_clustered_adaptive, :pcm_integrated)
+                return _solve_pcm_unified(request)
             else
-                input.sys === nothing && throw(ArgumentError("sys or case_name is required when input=:powersystems"))
-                return solve_benchmark_uc_powersystems(
-                    input.sys;
-                    scenario_limit = input.scenario_limit,
-                    data_center_buses = input.data_center_buses,
-                    data_center_pmax = input.data_center_pmax,
-                    frequency_parameters = input.frequency_parameters,
-                    data_centers = input.data_centers,
-                    horizon = input.horizon,
-                )
+                return _solve_benders_unified(request)
             end
-        elseif algorithm == :ccg
-            return solve_ccg_unit_commitment(;
-                input = input.source,
-                scenario_limit = input.scenario_limit,
-                sys = input.sys,
-                case_name = input.case_name,
-                case_category = input.case_category,
-                case_dir = input.case_dir,
-                data_center_buses = input.data_center_buses,
-                data_center_pmax = input.data_center_pmax,
-                frequency_parameters = input.frequency_parameters,
-                data_centers = input.data_centers,
-                horizon = input.horizon,
-                data_file = input.data_file,
-            )
-        elseif algorithm in (:pcm_standard, :pcm_clustered, :pcm_adaptive_overlap, :pcm_clustered_adaptive, :pcm_integrated)
-            return _solve_pcm_unified(request)
-        else
-            return _solve_benders_unified(request)
-        end
         end
     end
 end
@@ -364,12 +373,16 @@ function _solve_pcm_unified(request::UCSolveRequest)
         :pcm_clustered => :clustered,
         :pcm_adaptive_overlap => :adaptive_overlap,
         :pcm_clustered_adaptive => :clustered_overlap,
-        :pcm_integrated => :benchmark,
+        :pcm_integrated => :benchmark
     )
     cfg = PCMConfig(
-        data_file = request.input.data_file === nothing ?
-            (let f = strip(get(ENV, "MODULE_UC_DATA_FILE", "")); isempty(f) ? nothing : f end) :
-            String(request.input.data_file),
+        data_file = if request.input.data_file === nothing
+        (let f = strip(get(ENV, "MODULE_UC_DATA_FILE", ""))
+            isempty(f) ? nothing : f
+        end)
+    else
+        String(request.input.data_file)
+    end,
     )
     return run_pcm(method_map[request.algorithm]; cfg = cfg)
 end
@@ -394,11 +407,11 @@ function _algorithm_to_request_args(alg::PCMAlgorithm)
         :clustered => :pcm_clustered,
         :adaptive_overlap => :pcm_adaptive_overlap,
         :clustered_overlap => :pcm_clustered_adaptive,
-        :benchmark => :pcm_integrated,
+        :benchmark => :pcm_integrated
     )[canon]
     cal = Pair{Symbol, Any}[
         :PCM_LOAD_PROFILE => String(alg.profile),
-        :PCM_PERFORMANCE_MODE => String(alg.performance_mode),
+        :PCM_PERFORMANCE_MODE => String(alg.performance_mode)
     ]
     alg.intervals !== nothing && push!(cal, :PCM_INTERVALS => alg.intervals)
     alg.window_hours !== nothing && push!(cal, :PCM_WINDOW_HOURS => alg.window_hours)
@@ -434,13 +447,13 @@ function solve_uc(request::UCSolveRequest)
 
     result = if verbosity === :verbose
         _run_with_uc_context(request.calibration, request.output_dir; detailed = false) do
-            _run_inner()
+            return _run_inner()
         end
     elseif verbosity === :detailed
         lock(_UC_CONTEXT_LOCK) do
             redirect_stderr(devnull) do
                 _run_with_uc_context(request.calibration, request.output_dir; detailed = true) do
-                    _run_inner()
+                    return _run_inner()
                 end
             end
         end
@@ -450,7 +463,7 @@ function solve_uc(request::UCSolveRequest)
                 redirect_stdout(devnull) do
                     redirect_stderr(devnull) do
                         _run_with_uc_context(request.calibration, request.output_dir; detailed = false) do
-                            _run_inner()
+                            return _run_inner()
                         end
                     end
                 end
@@ -466,13 +479,13 @@ function solve_uc(request::UCSolveRequest)
         request.input.source,
         configured_output_dir[],
         result;
-        runtime_seconds = time() - t_start,
+        runtime_seconds = time() - t_start
     )
     verbosity === :summary && print_uc_result(envelope)
     if verbosity === :detailed
         lock(_UC_CONTEXT_LOCK) do
             redirect_stderr(devnull) do
-                print_uc_result(envelope; detail = true)
+                return print_uc_result(envelope; detail = true)
             end
         end
     end

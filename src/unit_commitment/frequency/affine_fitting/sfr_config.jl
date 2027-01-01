@@ -18,7 +18,7 @@ function frequency_model_mode()
     elseif raw in ("hybrid", "both")
         return :hybrid
     end
-    throw(ArgumentError("Unsupported FREQUENCY_MODEL_MODE=$(raw); expected one of: affine_fitting (legacy), hd_region, hybrid"))
+    return throw(ArgumentError("Unsupported FREQUENCY_MODEL_MODE=$(raw); expected one of: affine_fitting (legacy), hd_region, hybrid"))
 end
 
 function frequency_contingency_size(units, Δp_contingency; use_env_override::Bool = true)
@@ -50,6 +50,7 @@ function parse_frequency_matrix(text::String)
         return zeros(Float64, 0, 4)
     end
     row_width = length(rows[1])
-    all(length(row) == row_width for row in rows) || throw(ArgumentError("FREQUENCY_NADIR_FITTING_PARAMETERS rows must have the same length"))
+    all(length(row) == row_width for row in rows) ||
+        throw(ArgumentError("FREQUENCY_NADIR_FITTING_PARAMETERS rows must have the same length"))
     return reduce(vcat, reshape(row, 1, row_width) for row in rows)
 end

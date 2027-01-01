@@ -23,7 +23,7 @@ const SCENARIO_LIMIT = parse(Int, get(ENV, "UC_SCENARIO_LIMIT", "2"))
 spec = UCInputSpec(
     input = :excel,
     scenario_limit = SCENARIO_LIMIT,
-    horizon = 24,
+    horizon = 24
 )
 
 println("Input specification:")
@@ -35,7 +35,7 @@ println("  case_name      = ", spec.case_name)
 # load_uc_data(spec) returns a NamedTuple instead of a positional tuple.
 # Fields such as data.NG and data.NS can be accessed without remembering field order.
 data_from_spec = redirect_stdout(devnull) do
-    load_uc_data(spec)
+    return load_uc_data(spec)
 end
 
 println("Data loaded through UCInputSpec:")
@@ -51,7 +51,7 @@ println("  scenario prob.    = ", data_from_spec.full_scenario_probability)
 # A direct keyword call is convenient for one-off reads.
 # The same parameters should produce a structure aligned with data_from_spec.
 data_direct = redirect_stdout(devnull) do
-    load_uc_data(input = :excel, scenario_limit = SCENARIO_LIMIT, horizon = 24)
+    return load_uc_data(input = :excel, scenario_limit = SCENARIO_LIMIT, horizon = 24)
 end
 
 @assert data_direct.NS == data_from_spec.NS

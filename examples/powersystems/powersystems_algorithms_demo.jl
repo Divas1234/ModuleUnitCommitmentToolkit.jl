@@ -60,7 +60,7 @@ frequency_params = Dict(
     "Park City" => (H = 5.5, D = 0.121, K = 0.95, F = 0.35, T = 7.0, R = 0.06),
     "Alta" => (H = 3.5, D = 0.181, K = 0.98, F = 0.25, T = 9.0, R = 0.06),
     "Brighton" => (H = 5.0, D = 0.0, K = 0.0, F = 0.0, T = 0.0, R = 1.0),
-    "Sundance" => (H = 5.0, D = 0.0, K = 0.0, F = 0.0, T = 0.0, R = 1.0),
+    "Sundance" => (H = 5.0, D = 0.0, K = 0.0, F = 0.0, T = 0.0, R = 1.0)
 )
 
 # ----------------------------------------------------------------------
@@ -76,8 +76,10 @@ frequency_params = Dict(
 #   - mu: Server processing/service rate
 #   - workload: Time-series computational task curve
 data_centers = [
-    (bus = 3, p_max = 0.5, p_min = 0.0, idle_power = 0.0, server_energy = 0.0, lambda = 0.0, mu = 1.0, workload = fill(0.0, 24)),
-    (bus = 4, p_max = 0.3, p_min = 0.0, idle_power = 0.0, server_energy = 0.0, lambda = 0.0, mu = 1.0, workload = fill(0.0, 24)),
+    (bus = 3, p_max = 0.5, p_min = 0.0, idle_power = 0.0,
+        server_energy = 0.0, lambda = 0.0, mu = 1.0, workload = fill(0.0, 24)),
+    (bus = 4, p_max = 0.3, p_min = 0.0, idle_power = 0.0,
+        server_energy = 0.0, lambda = 0.0, mu = 1.0, workload = fill(0.0, 24))
 ]
 
 # Set environment controls for model options.
@@ -87,7 +89,7 @@ data_centers = [
 withenv(
     "MODEL_CONSIDER_BESS" => "0", # Disable BESS since c_sys5 doesn't contain battery storage components by default
     "MODEL_CONSIDER_FREQUENCY_CONTROL" => "0",
-    "MODEL_CONSIDER_DATA_CENTER" => "1",
+    "MODEL_CONSIDER_DATA_CENTER" => "1"
 ) do
     # ----------------------------------------------------------------------
     # Method A: Solve via Extensive-Form SCUC (Benchmark)
@@ -99,7 +101,7 @@ withenv(
         scenario_limit = 3,
         frequency_parameters = frequency_params,
         data_centers = data_centers,
-        horizon = 24,
+        horizon = 24
     )
     println("→ Extensive-Form Solving Complete. Status: ", res_extensive.status)
     println("→ Objective Value: ", res_extensive.upper_bound)
@@ -115,19 +117,22 @@ withenv(
         sys = sys,
         frequency_parameters = frequency_params,
         data_centers = data_centers,
-        horizon = 24,
+        horizon = 24
     )
     scuc_masterproblem, scuc_subproblem = setup.master_model, setup.sub_model
     master_model_struct = setup.master_struct
     batch_sub_model_struct_dic = setup.batch_subproblems
     config_param, units, loads, winds = setup.config_param, setup.units, setup.loads, setup.winds
-    NB, NG, NL, ND, NS, NT, NC, ND2, data_centers = setup.NB, setup.NG, setup.NL, setup.ND, setup.NS, setup.NT, setup.NC, setup.ND2, setup.data_centers
+    NB, NG, NL, ND, NS, NT, NC, ND2, data_centers = setup.NB,
+    setup.NG, setup.NL, setup.ND, setup.NS, setup.NT, setup.NC, setup.ND2, setup.data_centers
     psses = setup.psses
 
     # 2. Build auxiliary Jensen cuts structure if multi-cut mode is active
     NW = Int64(length(winds.index))
-    jensen_subproblem_struct = if get(ENV, "BENDERS_ENABLE_JENSEN_CUT", "0") == "1" && config_param.consider_multi_cuts == 1
-        build_jensen_subproblem_for_mean_scenario(NT, NB, NL, NG, ND, NC, ND2, NW, units, winds, loads, lines, data_centers, psses, config_param)
+    jensen_subproblem_struct = if get(ENV, "BENDERS_ENABLE_JENSEN_CUT", "0") == "1" &&
+                                  config_param.consider_multi_cuts == 1
+        build_jensen_subproblem_for_mean_scenario(
+            NT, NB, NL, NG, ND, NC, ND2, NW, units, winds, loads, lines, data_centers, psses, config_param)
     else
         nothing
     end
@@ -136,7 +141,7 @@ withenv(
     res_benders = multiple_benders_decomposition_scuc(
         scuc_masterproblem, scuc_subproblem, master_model_struct, batch_sub_model_struct_dic,
         winds, config_param, NG, NT, NW, ND, NL;
-        jensen_subproblem_struct = jensen_subproblem_struct,
+        jensen_subproblem_struct = jensen_subproblem_struct
     )
     println("→ Benders Solving Complete. Status: ", res_benders.status)
     println("→ Benders Upper Bound: ", res_benders.upper_bound)
@@ -152,7 +157,7 @@ withenv(
         sys = sys,
         frequency_parameters = frequency_params,
         data_centers = data_centers,
-        horizon = 24,
+        horizon = 24
     )
     println("→ CCG Solving Complete. Status: ", res_ccg.status)
     println("→ CCG Upper Bound: ", res_ccg.upper_bound)
@@ -169,7 +174,8 @@ withenv(
     println("CCG Upper Bound:          ", res_ccg.upper_bound)
     println("=======================================================")
 
-    if abs(res_extensive.upper_bound - res_benders.upper_bound) < 1e-2 && abs(res_extensive.upper_bound - res_ccg.upper_bound) < 1e-2
+    if abs(res_extensive.upper_bound - res_benders.upper_bound) < 1e-2 &&
+       abs(res_extensive.upper_bound - res_ccg.upper_bound) < 1e-2
         println("SUCCESS: All three solving methods converge to the identical optimal objective!")
     else
         println("WARNING: Objective variance detected between methods.")

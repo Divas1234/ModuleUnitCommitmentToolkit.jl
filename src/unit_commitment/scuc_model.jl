@@ -63,7 +63,7 @@ if isdefined(@__MODULE__, :UCProblemData)
         return SUC_scucmodel(
             data.NT, data.NB, data.NG, data.ND, data.NC, data.ND2,
             data.units, data.loads, data.winds, data.lines, data.data_centers,
-            data.config_param, data.storages, scenarios_prob, data.NL,
+            data.config_param, data.storages, scenarios_prob, data.NL
         )
     end
 
@@ -73,14 +73,15 @@ if isdefined(@__MODULE__, :UCProblemData)
 end
 
 function SUC_scucmodel(
-    NT::Int64, NB::Int64, NG::Int64, ND::Int64, NC::Int64, ND2::Int64,
-    units::unit, loads::load, winds::wind, lines::transmissionline, data_centers::DataCenters, config_param::config, psses::Any,
-    scenarios_prob::Float64, NL::Int64,
+        NT::Int64, NB::Int64, NG::Int64, ND::Int64, NC::Int64, ND2::Int64,
+        units::unit, loads::load, winds::wind, lines::transmissionline, data_centers::DataCenters, config_param::config, psses::Any,
+        scenarios_prob::Float64, NL::Int64
 )
     println("Step-3: Creating dispatching model (Refactored & Modularized)")
 
     # --- Input Validation ---
-    if !validate_inputs(NT, NB, NG, ND, NC, ND2, units, loads, winds, lines, data_centers, config_param, psses, scenarios_prob, NL)
+    if !validate_inputs(
+        NT, NB, NG, ND, NC, ND2, units, loads, winds, lines, data_centers, config_param, psses, scenarios_prob, NL)
         error("Input validation failed. Check your data.")
     end
 
@@ -111,13 +112,15 @@ function SUC_scucmodel(
     # --- Add Constraints ---
     # Add the constraints to the optimization model using the modular activator
     apply_scuc_constraints!(
-        scuc, NT, NB, NL, NG, ND, NC, ND2, NS, NW, units, loads, winds, lines, data_centers, psses, config_param, onoffinit, Gsdf, Δp_contingency,
+        scuc, NT, NB, NL, NG, ND, NC, ND2, NS, NW, units, loads, winds, lines,
+        data_centers, psses, config_param, onoffinit, Gsdf, Δp_contingency
     )
 
     # --- Solve and Extract Results ---
     results = solve_and_extract_results(
-        scuc, NT, NG, ND, NC, NW, NS, ND2, scenarios_prob, eachslope, refcost, config_param, units, loads, winds, lines, data_centers;
-        NB = NB,
+        scuc, NT, NG, ND, NC, NW, NS, ND2, scenarios_prob, eachslope,
+        refcost, config_param, units, loads, winds, lines, data_centers;
+        NB = NB
     )
     if results !== nothing
         return results

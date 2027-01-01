@@ -46,12 +46,15 @@ Base.@kwdef struct PCMConfig
         isempty(f) ? nothing : f
     end
 
-    function PCMConfig(window_hours, intervals, load_profile, performance_mode, network_constraints, random_seed, data_file)
+    function PCMConfig(
+            window_hours, intervals, load_profile, performance_mode, network_constraints, random_seed, data_file)
         window_hours > 0 || throw(ArgumentError("PCMConfig.window_hours must be positive; got $window_hours"))
         intervals > 0 || throw(ArgumentError("PCMConfig.intervals must be positive; got $intervals"))
         perf = lowercase(strip(String(performance_mode)))
-        perf in ("fast", "balanced") || throw(ArgumentError("PCM_PERFORMANCE_MODE must be fast or balanced; got '$performance_mode'"))
-        return new(window_hours, intervals, lowercase(strip(String(load_profile))), perf, network_constraints, random_seed, data_file)
+        perf in ("fast", "balanced") ||
+            throw(ArgumentError("PCM_PERFORMANCE_MODE must be fast or balanced; got '$performance_mode'"))
+        return new(window_hours, intervals, lowercase(strip(String(load_profile))),
+            perf, network_constraints, random_seed, data_file)
     end
 end
 
@@ -67,15 +70,20 @@ function pcm_method_spec(method; cfg::PCMConfig = PCMConfig())
         total_h = parse(Int, get(ENV, "PCM_INTEGRATED_HORIZON_HOURS", string(cfg.intervals * cfg.window_hours)))
         return (:benchmark, SingleUnitFormulation(), FixedHorizonPolicy(window_hours = total_h, intervals = 1), true)
     elseif key in ("standard", "single", "single_unit", "pcm_standard")
-        return (:standard, SingleUnitFormulation(), FixedHorizonPolicy(window_hours = cfg.window_hours, intervals = cfg.intervals), false)
+        return (:standard, SingleUnitFormulation(),
+            FixedHorizonPolicy(window_hours = cfg.window_hours, intervals = cfg.intervals), false)
     elseif key in ("clustered", "clustered_pcm", "cluster", "pcm_clustered")
-        return (:clustered, ClusteredFormulation(), FixedHorizonPolicy(window_hours = cfg.window_hours, intervals = cfg.intervals), false)
+        return (:clustered, ClusteredFormulation(),
+            FixedHorizonPolicy(window_hours = cfg.window_hours, intervals = cfg.intervals), false)
     elseif key in ("adaptive_overlap", "adaptive", "overlap", "pcm_adaptive_overlap")
-        return (:adaptive_overlap, SingleUnitFormulation(), AdaptiveOverlapPolicy(window_hours = cfg.window_hours, intervals = cfg.intervals), false)
-    elseif key in ("clustered_overlap", "clustered_adaptive_overlap", "adaptive_clustered", "clustered_adaptive", "pcm_clustered_adaptive")
-        return (:clustered_overlap, ClusteredFormulation(), AdaptiveOverlapPolicy(window_hours = cfg.window_hours, intervals = cfg.intervals), false)
+        return (:adaptive_overlap, SingleUnitFormulation(),
+            AdaptiveOverlapPolicy(window_hours = cfg.window_hours, intervals = cfg.intervals), false)
+    elseif key in ("clustered_overlap", "clustered_adaptive_overlap",
+        "adaptive_clustered", "clustered_adaptive", "pcm_clustered_adaptive")
+        return (:clustered_overlap, ClusteredFormulation(),
+            AdaptiveOverlapPolicy(window_hours = cfg.window_hours, intervals = cfg.intervals), false)
     end
-    throw(ArgumentError(
+    return throw(ArgumentError(
         "Unsupported PCM method '$(method)'. Expected one of: standard, adaptive_overlap, clustered, clustered_overlap, benchmark",
     ))
 end
@@ -127,8 +135,8 @@ Load Excel input data via the canonical 9-tuple `readxlssheet()` / 13-tuple
 hydro placeholder when hydro sheets are absent).
 """
 function load_pcm_excel_data(;
-    data_file::Union{Nothing, AbstractString} = nothing,
-    network_constraints::Union{Nothing, Bool} = nothing,
+        data_file::Union{Nothing, AbstractString} = nothing,
+        network_constraints::Union{Nothing, Bool} = nothing
 )
     net_flag = if network_constraints === nothing
         get(ENV, "PCM_NETWORK_CONSTRAINTS", "0")
@@ -136,14 +144,16 @@ function load_pcm_excel_data(;
         network_constraints ? "1" : "0"
     end
     raw = withenv("MODEL_IS_NETWORK_CON" => net_flag) do
-        data_file === nothing ? readxlssheet() : readxlssheet(String(data_file))
+        return data_file === nothing ? readxlssheet() : readxlssheet(String(data_file))
     end
-    UnitsFreqParam, WindsFreqParam, StrogeData, DataGen, GenCost, DataBranch, LoadCurve, DataLoad, Datacentra_Data = raw[1:9]
+    UnitsFreqParam, WindsFreqParam, StrogeData, DataGen, GenCost, DataBranch, LoadCurve, DataLoad,
+    Datacentra_Data = raw[1:9]
 
-    config_param, units, lines, loads, storages, NB, NG, NL, ND, NT, NC, ND2, data_centers =
-        withenv("MODEL_IS_NETWORK_CON" => net_flag) do
-            forminputdata(DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsFreqParam, StrogeData, Datacentra_Data)
-        end
+    config_param, units, lines, loads, storages, NB, NG, NL, ND, NT, NC, ND2,
+    data_centers = withenv("MODEL_IS_NETWORK_CON" => net_flag) do
+        return forminputdata(
+            DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsFreqParam, StrogeData, Datacentra_Data)
+    end
 
     NH = 0
     hydros = (
@@ -151,7 +161,7 @@ function load_pcm_excel_data(;
         locatebus = Int64[],
         p_min = Float64[],
         p_max = Float64[],
-        inflow = zeros(Float64, 0, NT),
+        inflow = zeros(Float64, 0, NT)
     )
     return (
         config_param = config_param,
@@ -169,6 +179,6 @@ function load_pcm_excel_data(;
         NH = NH,
         data_centers = data_centers,
         hydros = hydros,
-        WindsFreqParam = WindsFreqParam,
+        WindsFreqParam = WindsFreqParam
     )
 end

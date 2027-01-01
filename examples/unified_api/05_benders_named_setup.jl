@@ -60,7 +60,7 @@ result = withenv("BENDERS_MAX_ITERATIONS" => MAX_ITERATIONS, "BENDERS_PARALLEL_S
         NT,
         length(winds.index),
         ND,
-        NL,
+        NL
     )
 end
 

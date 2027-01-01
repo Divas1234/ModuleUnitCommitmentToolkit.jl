@@ -11,7 +11,7 @@ using ModuleUnitCommitmentToolkit
         input = :excel,
         scenario_limit = 1,
         calibration = (MODEL_CONSIDER_BESS = false,),
-        output_dir = "/tmp/module-uc-interface-test",
+        output_dir = "/tmp/module-uc-interface-test"
     )
     @test request.algorithm == :benchmark
     @test request.input.source == :excel
@@ -37,17 +37,20 @@ using ModuleUnitCommitmentToolkit
     @test result.upper_bound == 1.0
     @test result[:gap] == 0.0
 
-    pcm_result = UCSolveResult(:pcm_standard, :excel, "/tmp/output", (status = "OPTIMAL", total_cost = 42.5, runtime_seconds = 1.5))
+    pcm_result = UCSolveResult(:pcm_standard, :excel, "/tmp/output", (
+        status = "OPTIMAL", total_cost = 42.5, runtime_seconds = 1.5))
     @test pcm_result.objective == 42.5
     @test pcm_result.lower_bound === nothing
     @test pcm_result.runtime_seconds == 1.5
 
-    bench_result = UCSolveResult(:benchmark, :excel, "/tmp/output", (status = "OPTIMAL", cost_summary = (total_cost = 99.0,)))
+    bench_result = UCSolveResult(:benchmark, :excel, "/tmp/output", (
+        status = "OPTIMAL", cost_summary = (total_cost = 99.0,)))
     @test bench_result.objective == 99.0
 
     prob = UCProblemData(data)
     @test UCProblemData(prob) === prob
-    @test hasmethod(ModuleUnitCommitmentToolkit.apply_scuc_constraints!, Tuple{ModuleUnitCommitmentToolkit.JuMP.Model, UCProblemData, Any, Any, Any})
+    @test hasmethod(ModuleUnitCommitmentToolkit.apply_scuc_constraints!,
+        Tuple{ModuleUnitCommitmentToolkit.JuMP.Model, UCProblemData, Any, Any, Any})
     @test hasmethod(ModuleUnitCommitmentToolkit.bd_subfunction, Tuple{UCProblemData})
     @test hasmethod(ModuleUnitCommitmentToolkit.each_period_scucmodel_modules, Tuple{UCProblemData})
 
@@ -69,12 +72,14 @@ using ModuleUnitCommitmentToolkit
             gap = 0.041,
             active_scenarios = [1, 2],
             history = [
-                (iteration = 1, active_scenarios = 1, lower_bound = 10.0, upper_bound = 13.0, gap = 0.3, added_scenarios = [2]),
-                (iteration = 2, active_scenarios = 2, lower_bound = 11.5, upper_bound = 12.0, gap = 0.041, added_scenarios = Int[]),
+                (iteration = 1, active_scenarios = 1, lower_bound = 10.0,
+                    upper_bound = 13.0, gap = 0.3, added_scenarios = [2]),
+                (iteration = 2, active_scenarios = 2, lower_bound = 11.5,
+                    upper_bound = 12.0, gap = 0.041, added_scenarios = Int[])
             ],
             cost_summary = (startup_cost = 1.0, total_cost = 12.0),
-            data = (NB = 3, NG = 2, NL = 1, ND = 2, NT = 24, NW = 1, NS = 2, NC = 0, ND2 = 0),
-        ),
+            data = (NB = 3, NG = 2, NL = 1, ND = 2, NT = 24, NW = 1, NS = 2, NC = 0, ND2 = 0)
+        )
     )
     detailed_rendered = sprint() do io
         print_uc_result(detailed_result; io = io, detail = true)
@@ -93,7 +98,7 @@ using ModuleUnitCommitmentToolkit
         ntuple(_ -> nothing, 11)...,
         ntuple(i -> Int64(i), 8)...,
         nothing,
-        :named_data,
+        :named_data
     )
     @test setup.data == :named_data
     @test length(collect(setup)) == 20
@@ -130,8 +135,9 @@ using ModuleUnitCommitmentToolkit
     m_hd = ModuleUnitCommitmentToolkit.JuMP.Model()
     ModuleUnitCommitmentToolkit.JuMP.@variable(m_hd, x[1:data.NG, 1:2], Bin)
     area_constrs = add_multi_area_hd_frequency_constraints!(
-        m_hd, Int64(2), prob.NG, prob.NC, prob.NS, u_multi, prob.storages, prob.config_param, Dict(1 => 10.0, 2 => 15.0);
-        winds = prob.winds, max_cuts = 3,
+        m_hd, Int64(2), prob.NG, prob.NC, prob.NS, u_multi, prob.storages, prob.config_param, Dict(1 => 10.0, 2 =>
+            15.0);
+        winds = prob.winds, max_cuts = 3
     )
     @test sort(collect(keys(area_constrs))) == [1, 2]
     @test area_constrs[1].unit_indices == [1]
@@ -147,7 +153,7 @@ using ModuleUnitCommitmentToolkit
         "pᵩ" => [1.5 0.0],
         "seq_sr⁺" => [5.0 0.0],
         "seq_sr⁻" => [3.0 0.0],
-        "total_cost" => 1234.5,
+        "total_cost" => 1234.5
     ))
     @test sched.commitment == [1.0 0.0]
     @test sched.load_shed == [0.0 2.0]

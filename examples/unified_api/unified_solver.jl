@@ -19,7 +19,7 @@ scenario_limit = parse(Int64, get(ENV, "UC_SCENARIO_LIMIT", "2"))
 # Put one-off calibration values here, or pass them from an application layer.
 calibration = (
     MODEL_CONSIDER_DATA_CENTER = 0,
-    MODEL_CONSIDER_FREQUENCY_CONTROL = 0,
+    MODEL_CONSIDER_FREQUENCY_CONTROL = 0
 )
 
 result = solve_uc(
@@ -28,7 +28,7 @@ result = solve_uc(
     scenario_limit = scenario_limit,
     calibration = calibration,
     # The example prints only the unified summary; use :verbose to inspect internal logs.
-    verbosity = :silent,
+    verbosity = :silent
 )
 
 print_uc_result(result)

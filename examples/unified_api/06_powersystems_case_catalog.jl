@@ -68,10 +68,10 @@ if RUN_SOLVE
             CCG_SCENARIOS_PER_ITERATION = 1,
             CCG_MAX_ITERATIONS = 1,
             BENDERS_MAX_ITERATIONS = 1,
-            BENDERS_PARALLEL_SUBPROBLEMS = false,
+            BENDERS_PARALLEL_SUBPROBLEMS = false
         ),
         output_dir = joinpath(PROJECT_ROOT, "output", "examples", "powersystems", case.alias, String(ALGORITHM)),
-        verbosity = :summary,
+        verbosity = :summary
     )
     print_uc_result(result; detail = true)
 else

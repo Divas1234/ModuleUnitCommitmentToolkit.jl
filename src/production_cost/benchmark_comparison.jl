@@ -21,10 +21,10 @@ Execute the selected PCM methods and (optionally) the full-horizon `benchmark`
 reference under identical `PCMConfig`, returning `(summary_df, results, csv_path)`.
 """
 function compare_pcm_methods(;
-    methods = PCM_MATRIX_METHODS,
-    include_benchmark::Bool = true,
-    cfg::PCMConfig = PCMConfig(),
-    output_dir::Union{Nothing, AbstractString} = nothing,
+        methods = PCM_MATRIX_METHODS,
+        include_benchmark::Bool = true,
+        cfg::PCMConfig = PCMConfig(),
+        output_dir::Union{Nothing, AbstractString} = nothing
 )
     results = OrderedDict{Symbol, Any}()
 
@@ -59,12 +59,18 @@ function compare_pcm_methods(;
         push!(rows_overlap, key === :benchmark ? "full_horizon" : (r.overlap ? "adaptive_overlap" : "fixed_horizon"))
         push!(rows_status, String(r.status))
         push!(rows_cost, round(Float64(r.total_cost); digits = 4))
-        err_pct = (isfinite(bench_cost) && abs(bench_cost) > eps(Float64) && isfinite(r.total_cost)) ?
-            round(100.0 * (r.total_cost - bench_cost) / abs(bench_cost); digits = 4) : NaN
+        err_pct = if (isfinite(bench_cost) && abs(bench_cost) > eps(Float64) && isfinite(r.total_cost))
+            round(100.0 * (r.total_cost - bench_cost) / abs(bench_cost); digits = 4)
+        else
+            NaN
+        end
         push!(rows_cost_err, err_pct)
         push!(rows_time, round(Float64(r.runtime_seconds); digits = 4))
-        spd = (isfinite(bench_time) && r.runtime_seconds > eps(Float64)) ?
-            round(bench_time / r.runtime_seconds; digits = 2) : NaN
+        spd = if (isfinite(bench_time) && r.runtime_seconds > eps(Float64))
+            round(bench_time / r.runtime_seconds; digits = 2)
+        else
+            NaN
+        end
         push!(rows_speedup, spd)
     end
 
@@ -76,7 +82,7 @@ function compare_pcm_methods(;
         total_cost = rows_cost,
         cost_error_pct = rows_cost_err,
         runtime_s = rows_time,
-        speedup_vs_bench = rows_speedup,
+        speedup_vs_bench = rows_speedup
     )
 
     println("\n" * "="^88)

@@ -33,11 +33,11 @@ using ModuleUnitCommitmentToolkit
 # 可选值: :standard | :adaptive_overlap | :clustered | :clustered_overlap
 #         :benchmark | :compare_fixed | :compare_all | :interactive
 # =========================================================================
-const SELECTED_METHOD       = :standard
-const SELECTED_INTERVALS    = 2            # 滚动窗口段数
+const SELECTED_METHOD = :standard
+const SELECTED_INTERVALS = 2            # 滚动窗口段数
 const SELECTED_WINDOW_HOURS = 24           # 单窗口时长 (h)
 const SELECTED_LOAD_PROFILE = "baseline"   # "baseline" | "smooth" | "extreme_ramp"
-const SELECTED_PERF_MODE    = "fast"       # "fast" | "balanced"
+const SELECTED_PERF_MODE = "fast"       # "fast" | "balanced"
 
 const _MENU_CHOICES = Dict{String, Symbol}(
     "1" => :standard,
@@ -46,7 +46,7 @@ const _MENU_CHOICES = Dict{String, Symbol}(
     "4" => :clustered_overlap,
     "5" => :benchmark,
     "6" => :compare_all,
-    "7" => :compare_fixed,
+    "7" => :compare_fixed
 )
 
 function _prompt_pcm_method()
@@ -69,11 +69,11 @@ function _prompt_pcm_method()
 end
 
 function main(args = ARGS;
-    method::Symbol = SELECTED_METHOD,
-    intervals::Int = SELECTED_INTERVALS,
-    window_hours::Int = SELECTED_WINDOW_HOURS,
-    load_profile::String = SELECTED_LOAD_PROFILE,
-    performance_mode::String = SELECTED_PERF_MODE,
+        method::Symbol = SELECTED_METHOD,
+        intervals::Int = SELECTED_INTERVALS,
+        window_hours::Int = SELECTED_WINDOW_HOURS,
+        load_profile::String = SELECTED_LOAD_PROFILE,
+        performance_mode::String = SELECTED_PERF_MODE
 )
     chosen = method
     interactive = (chosen === :interactive)
@@ -135,7 +135,7 @@ function main(args = ARGS;
         window_hours = window_hours,
         intervals = intervals,
         load_profile = load_profile,
-        performance_mode = performance_mode,
+        performance_mode = performance_mode
     )
 
     out_dir = joinpath(normpath(joinpath(@__DIR__, "..", "..")), "output", "pcm_comparison")

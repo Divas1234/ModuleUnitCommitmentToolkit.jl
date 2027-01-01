@@ -46,7 +46,7 @@
             reheat_time_T = 8.0,
             damping_min = 0.0,
             damping_max = 10.0,
-            damping_points = 41,
+            damping_points = 41
         )
         res_sync = assess_hd_frequency_region(params_sync)
         @test !isempty(res_sync.feasible_indices)
@@ -74,7 +74,7 @@
             K_conv = 2.0,
             damping_min = 0.0,
             damping_max = 10.0,
-            damping_points = 41,
+            damping_points = 41
         )
         res_vsm = assess_hd_frequency_region(params_vsm)
         @test res_vsm.rocof_min_inertia_sync < res_sync.rocof_min_inertia_sync
@@ -98,7 +98,7 @@
             reheat_time_T = 8.0,
             damping_min = 0.0,
             damping_max = 10.0,
-            damping_points = 41,
+            damping_points = 41
         )
         res = assess_hd_frequency_region(params)
         cuts = build_hd_linear_cuts(res; max_cuts = 6)
@@ -126,7 +126,7 @@
                 params.droop_gain_K,
                 params.reheat_time_T,
                 params.turbine_fraction_FH,
-                params.delta_p_pu,
+                params.delta_p_pu
             )
             @test nadir_hz <= params.nadir_limit_hz + 1e-4
         end
@@ -136,10 +136,10 @@
     end
 
     @testset "UC adapter & add_frequency_constraints! mode routing" begin
-        UnitsFreqParam, WindsFreqParam, storage_data, DataGen, GenCost, DataBranch, LoadCurve, DataLoad, data_center_data =
-            readxlssheet()
-        config_param, units, lines, loads, psses, NB, NG, NL, ND, NT, NC, ND2, data_centers =
-            forminputdata(DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsFreqParam, storage_data, data_center_data)
+        UnitsFreqParam, WindsFreqParam, storage_data, DataGen, GenCost, DataBranch,
+        LoadCurve, DataLoad, data_center_data = readxlssheet()
+        config_param, units, lines, loads, psses, NB, NG, NL, ND, NT, NC, ND2, data_centers = forminputdata(
+            DataGen, DataBranch, DataLoad, LoadCurve, GenCost, UnitsFreqParam, storage_data, data_center_data)
         winds, NW = genscenario(WindsFreqParam, 1; scenario_limit = 2)
 
         hd_params = extract_uc_hd_parameters(units, winds, maximum(units.p_max))
@@ -166,7 +166,7 @@
             config_param.consider_data_center,
             1, # consider_frequency_control = 1
             config_param.consider_bess,
-            config_param.consider_multi_cuts,
+            config_param.consider_multi_cuts
         )
 
         # Route via FREQUENCY_MODEL_MODE = "hd_region"
@@ -175,7 +175,8 @@
             m = build_uc_model(; silent = true)
             @variable(m, x[1:NG, 1:NT], Bin)
             @variable(m, sr⁺[1:(2 * NG), 1:NT] >= 0)
-            out = add_frequency_constraints!(m, NT, NG, NC, 2, units, psses, cfg_freq, maximum(units.p_max); winds = winds)
+            out = add_frequency_constraints!(
+                m, NT, NG, NC, 2, units, psses, cfg_freq, maximum(units.p_max); winds = winds)
             @test out.mode === :hd_region
             @test out.region isa HDFrequencyRegionResult
             @test out.cuts isa HDLinearCutSet
@@ -190,7 +191,8 @@
             m = build_uc_model(; silent = true)
             @variable(m, x[1:NG, 1:NT], Bin)
             @variable(m, sr⁺[1:(2 * NG), 1:NT] >= 0)
-            out = add_frequency_constraints!(m, NT, NG, NC, 2, units, psses, cfg_freq, maximum(units.p_max); winds = winds)
+            out = add_frequency_constraints!(
+                m, NT, NG, NC, 2, units, psses, cfg_freq, maximum(units.p_max); winds = winds)
             @test out.mode === :hybrid
             @test out.legacy.mode === :legacy
             @test out.hd.mode === :hd_region
@@ -206,11 +208,12 @@
                 x_sample;
                 output_dir = tmpdir,
                 file_prefix = "test_",
-                plot_enabled = true,
+                plot_enabled = true
             )
             @test isfile(exported.trajectory_csv)
             @test isfile(exported.binding_curves_csv)
-            @test exported.figure_path !== nothing && isfile(exported.figure_path) && filesize(exported.figure_path) > 1000
+            @test exported.figure_path !== nothing && isfile(exported.figure_path) &&
+                  filesize(exported.figure_path) > 1000
             @test size(exported.analysis.trajectory_df, 1) == NT
             @test length(exported.analysis.mode_regions) == 2
         end

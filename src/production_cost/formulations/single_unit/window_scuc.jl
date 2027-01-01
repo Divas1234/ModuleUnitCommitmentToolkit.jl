@@ -45,7 +45,7 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
                 PCM_CLUSTER_SUCCESSES[],
                 PCM_CLUSTER_FALLBACKS[],
                 PCM_CLUSTER_PREPROCESS_TIME_SEC[],
-                PCM_CLUSTER_EXTENDED_INTEGER_VARIABLES[],
+                PCM_CLUSTER_EXTENDED_INTEGER_VARIABLES[]
             )
         end
         return (
@@ -53,7 +53,7 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
             successes = PCM_CLUSTER_SUCCESSES[],
             fallbacks = PCM_CLUSTER_FALLBACKS[],
             preprocess_time_sec = PCM_CLUSTER_PREPROCESS_TIME_SEC[],
-            extended_integer_variables = PCM_CLUSTER_EXTENDED_INTEGER_VARIABLES[],
+            extended_integer_variables = PCM_CLUSTER_EXTENDED_INTEGER_VARIABLES[]
         )
     end
     #---------------------------------------------------------------------------------------------------
@@ -121,7 +121,7 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
     function get_generators_upoff_durations(units, shutup_states, shutdown_states, NG)
         res_up, res_down = zeros(Int64, NG, 1), zeros(Int64, NG, 1)
         NT_window = size(shutup_states, 2)
-        for i ∈ 1:NG
+        for i in 1:NG
             last_u = findlast(x -> x > 0.5, shutup_states[i, :])
             last_v = findlast(x -> x > 0.5, shutdown_states[i, :])
 
@@ -155,26 +155,31 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
                 hydros = nothing,
                 NH::Union{Nothing, Int64} = nothing,
                 formulation::Symbol = :environment)
-            resolved_hydros = hydros === nothing ? (
-                index = Int64[],
-                locatebus = Int64[],
-                p_min = Float64[],
-                p_max = Float64[],
-                inflow = zeros(Float64, 0, data.NT),
-            ) : hydros
+            resolved_hydros = if hydros === nothing
+                (
+                    index = Int64[],
+                    locatebus = Int64[],
+                    p_min = Float64[],
+                    p_max = Float64[],
+                    inflow = zeros(Float64, 0, data.NT)
+                )
+            else
+                hydros
+            end
             resolved_NH = NH === nothing ? Int64(length(resolved_hydros.locatebus)) : NH
             return each_period_scucmodel_modules(
                 data.NT, data.NB, data.NG, data.ND, data.NC, data.ND2,
                 data.units, data.loads, data.winds, data.lines, data.data_centers,
                 data.config_param, data.storages, scenarios_prob, data.NL,
                 interval_scheduling_id, resolved_hydros, resolved_NH;
-                formulation = formulation,
+                formulation = formulation
             )
         end
     end
 
     # NOTE - baseline UC function module
-    function each_period_scucmodel_modules(NT::Int64, NB::Int64, NG::Int64, ND::Int64, NC::Int64, ND2::Int64, units::unit, loads::load,
+    function each_period_scucmodel_modules(
+            NT::Int64, NB::Int64, NG::Int64, ND::Int64, NC::Int64, ND2::Int64, units::unit, loads::load,
             winds::wind, lines::transmissionline, data_centers::data_centra, config_param::config, storages::Any,
             scenarios_prob::Float64, NL::Int64, interval_scheduling_id::Int64, hydros::hydro, NH::Int64;
             formulation::Symbol = :environment,
@@ -182,7 +187,8 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
         println("Step-3: Creating dispatching model (Refactored & Modularized)")
 
         # --- Input Validation ---
-        if !validate_inputs(NT, NB, NG, ND, NC, ND2, units, loads, winds, lines, data_centers, config_param, storages, scenarios_prob, NL)
+        if !validate_inputs(NT, NB, NG, ND, NC, ND2, units, loads, winds, lines,
+            data_centers, config_param, storages, scenarios_prob, NL)
             error("Input validation failed. Check your data.")
         end
 
@@ -192,10 +198,12 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
         formulation in (:environment, :standard, :clustered) ||
             throw(ArgumentError("Unsupported PCM formulation: $formulation"))
         clustered_enabled = formulation === :clustered ||
-            (formulation === :environment && lowercase(get(ENV, "PCM_USE_CLUSTERED_UC", "false")) in ("1", "true", "yes", "on"))
+                            (formulation === :environment &&
+                             lowercase(get(ENV, "PCM_USE_CLUSTERED_UC", "false")) in ("1", "true", "yes", "on"))
         if clustered_enabled
             Threads.atomic_add!(PCM_CLUSTER_ATTEMPTS, 1)
-            clustered_result=solve_true_clustered_pcm_window(NT, NB, NG, ND, units, loads, winds, lines, config_param, NL, hydros,
+            clustered_result=solve_true_clustered_pcm_window(
+                NT, NB, NG, ND, units, loads, winds, lines, config_param, NL, hydros,
                 NH; optimizer = pcm_optimizer(), solver_options = solver_options)
             if clustered_result.feasible
                 Threads.atomic_add!(PCM_CLUSTER_SUCCESSES, 1)
@@ -221,12 +229,20 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
 
         # --- Model Creation ---
         Δp_contingency = define_contingency_size(units, NG)
-        opt_factory = (solver_options !== nothing && solver_options.optimizer !== nothing) ? solver_options.optimizer : pcm_optimizer()
+        opt_factory = if (solver_options !== nothing && solver_options.optimizer !== nothing)
+            solver_options.optimizer
+        else
+            pcm_optimizer()
+        end
         scuc = Model(opt_factory)
         is_sampling_silent = get(task_local_storage(), :is_sampling_running, false)
         if isdefined(@__MODULE__, :apply_solver_options!)
             default_gap = parse(Float64, get(ENV, "PCM_MIP_GAP", "0.015"))
-            default_threads = pcm_solver_name() == "gurobi" ? max(1, parse(Int, get(ENV, "PCM_SOLVER_THREADS", string(min(Sys.CPU_THREADS, 8))))) : nothing
+            default_threads = if pcm_solver_name() == "gurobi"
+                max(1, parse(Int, get(ENV, "PCM_SOLVER_THREADS", string(min(Sys.CPU_THREADS, 8)))))
+            else
+                nothing
+            end
             default_limit = tryparse(Float64, get(ENV, "PCM_SOLVER_TIME_LIMIT_SECONDS", ""))
             apply_solver_options!(
                 scuc,
@@ -234,7 +250,7 @@ if !isdefined(@__MODULE__, :_PERIOD_SCUC_MODULES_INCLUDED)
                 default_mip_gap = default_gap,
                 default_threads = default_threads,
                 default_time_limit = default_limit,
-                default_silent = is_sampling_silent,
+                default_silent = is_sampling_silent
             )
         else
             is_sampling_silent && set_silent(scuc)

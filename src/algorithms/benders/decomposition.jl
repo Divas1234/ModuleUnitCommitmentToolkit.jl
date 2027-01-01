@@ -34,21 +34,21 @@ against cycling or dominated binary storage states.
 """
 
 function multiple_benders_decomposition_scuc(
-    scuc_masterproblem::Model,
-    scuc_subproblem::Model,
-    master_model_struct::SCUC_Model,
-    batch_scuc_subproblem_dic::OrderedDict{Int64, SCUC_Model},
-    winds::wind,
-    config_param::config,
-    NG::Int64,
-    NT::Int64,
-    NW::Int64,
-    ND::Int64,
-    NL::Int64,
-    ;
-    jensen_subproblem_struct = nothing,
-    jensen_subproblem_groups = nothing,
-    units = nothing,
+        scuc_masterproblem::Model,
+        scuc_subproblem::Model,
+        master_model_struct::SCUC_Model,
+        batch_scuc_subproblem_dic::OrderedDict{Int64, SCUC_Model},
+        winds::wind,
+        config_param::config,
+        NG::Int64,
+        NT::Int64,
+        NW::Int64,
+        ND::Int64,
+        NL::Int64,
+        ;
+        jensen_subproblem_struct = nothing,
+        jensen_subproblem_groups = nothing,
+        units = nothing
 )
 
     # Algorithm tolerances. `ABSOLUTE_OPTIMIZATION_GAP` defines convergence;
@@ -105,7 +105,7 @@ function multiple_benders_decomposition_scuc(
                 NG,
                 NT,
                 NS;
-                storage_binary_values = storage_binary_values,
+                storage_binary_values = storage_binary_values
             )
         else
             batch_solve_subproblem_with_feasibility_cut(
@@ -115,7 +115,7 @@ function multiple_benders_decomposition_scuc(
                 v⁽⁰⁾,
                 NG,
                 NT;
-                storage_binary_values = storage_binary_values,
+                storage_binary_values = storage_binary_values
             )
         end
         final_ret_dic = ret_dic
@@ -125,10 +125,10 @@ function multiple_benders_decomposition_scuc(
         batch_subproblem_nummber = length(ret_dic)
         if (
             if (config_param.consider_multi_cuts == 1)
-                batch_subproblem_nummber == NS
-            else
-                batch_subproblem_nummber == Int64(1)
-            end
+            batch_subproblem_nummber == NS
+        else
+            batch_subproblem_nummber == Int64(1)
+        end
         ) == false
             println("Error: The number of batch_subproblems does not match the expected number.")
             termination_reason = "subproblem_count_mismatch"
@@ -142,19 +142,20 @@ function multiple_benders_decomposition_scuc(
                 lower_bound = best_lower_bound,
                 gap = Inf,
                 iterations = iteration,
-                incumbent = best_incumbent,
+                incumbent = best_incumbent
             )
         end
 
         previous_best_upper_bound = best_upper_bound
         previous_best_lower_bound = best_lower_bound
-        best_upper_bound, best_lower_bound, current_upper_bound, all_subproblems_feasibility_flag =
-            get_upper_lower_bounds(scuc_masterproblem, ret_dic, best_upper_bound, best_lower_bound, lower_bound)
+        best_upper_bound, best_lower_bound, current_upper_bound,
+        all_subproblems_feasibility_flag = get_upper_lower_bounds(
+            scuc_masterproblem, ret_dic, best_upper_bound, best_lower_bound, lower_bound)
         if all_subproblems_feasibility_flag &&
            current_upper_bound !== missing &&
            current_upper_bound < previous_best_upper_bound - NUMERICAL_TOLERANCE
-            best_incumbent =
-                (x = copy(x⁽⁰⁾), u = copy(u⁽⁰⁾), v = copy(v⁽⁰⁾), storage = storage_binary_values, θ = Dict(s => ret.θ for (s, ret) in ret_dic))
+            best_incumbent = (x = copy(x⁽⁰⁾), u = copy(u⁽⁰⁾), v = copy(v⁽⁰⁾),
+                storage = storage_binary_values, θ = Dict(s => ret.θ for (s, ret) in ret_dic))
         end
         if !all_subproblems_feasibility_flag
             feasible_count = count(ret -> ret.is_feasible, values(ret_dic))
@@ -167,7 +168,7 @@ function multiple_benders_decomposition_scuc(
                 feasible_count,
                 "/",
                 length(ret_dic),
-                "; adding feasibility cuts",
+                "; adding feasibility cuts"
             )
         end
         gap = if isfinite(best_upper_bound)
@@ -188,8 +189,8 @@ function multiple_benders_decomposition_scuc(
                 added_cuts = 0,
                 added_jensen_cuts = 0,
                 added_logic_cuts = 0,
-                memory_mb = process_memory_mb(),
-            ),
+                memory_mb = process_memory_mb()
+            )
         )
         if all_subproblems_feasibility_flag && best_lower_bound > best_upper_bound + NUMERICAL_TOLERANCE
             # Dual cuts can become numerically unsafe when a MIP incumbent changes
@@ -222,7 +223,7 @@ function multiple_benders_decomposition_scuc(
             current_upper_bound,
             iteration,
             ABSOLUTE_OPTIMIZATION_GAP,
-            NUMERICAL_TOLERANCE,
+            NUMERICAL_TOLERANCE
         ) == 1
             termination_reason = "converged"
             break
@@ -241,7 +242,7 @@ function multiple_benders_decomposition_scuc(
                 NW,
                 ND,
                 NL;
-                incumbent = best_incumbent,
+                incumbent = best_incumbent
             )
             jensen_cut_refs = if jensen_subproblem_groups !== nothing && !isempty(jensen_subproblem_groups)
                 add_jensen_cuts_if_violated!(scuc_masterproblem, jensen_subproblem_groups, iter_value, NG, NT)
@@ -252,7 +253,7 @@ function multiple_benders_decomposition_scuc(
             added_cuts, added_cut_refs = add_selected_scenario_optimality_cuts!(scuc_masterproblem, candidate_cuts)
             logic_cut_refs = add_storage_logic_based_dominance_cuts!(scuc_masterproblem, ret_dic, x⁽⁰⁾, u⁽⁰⁾, v⁽⁰⁾)
             freq_logic_refs = add_frequency_monotone_logic_cuts!(
-                scuc_masterproblem, x⁽⁰⁾, units, config_param, seen_frequency_covers; winds = winds,
+                scuc_masterproblem, x⁽⁰⁾, units, config_param, seen_frequency_covers; winds = winds
             )
             append!(logic_cut_refs, freq_logic_refs)
             history[end] = merge(
@@ -260,11 +261,14 @@ function multiple_benders_decomposition_scuc(
                 (
                     added_cuts = added_cuts,
                     added_jensen_cuts = length(jensen_cut_refs),
-                    added_logic_cuts = length(logic_cut_refs),
-                ),
+                    added_logic_cuts = length(logic_cut_refs)
+                )
             )
             append!(added_cut_refs, jensen_cut_refs)
-            append!(added_cut_refs, logic_cut_refs)
+            # Only dual-derived cuts (optimality/Jensen) are rollback candidates.
+            # Logic cuts are valid inequalities independent of the dual solution;
+            # deleting them while keeping their masks in `seen_frequency_covers`
+            # would silently lose valid cuts after a rollback.
             last_added_cut_refs = added_cut_refs
             last_ret_dic = (added_cuts > 0 || !isempty(jensen_cut_refs)) ? ret_dic : nothing
             last_iter_value = (added_cuts > 0 || !isempty(jensen_cut_refs)) ? iter_value : nothing
@@ -282,7 +286,8 @@ function multiple_benders_decomposition_scuc(
                 if ret.is_feasible == true
                     scuc_masterproblem, _ = add_optimitycut_constraints!(scuc_masterproblem, batch_scuc_subproblem_dic[s], ret, iter_value)
                 else
-                    add_no_good_cut!(scuc_masterproblem, x⁽⁰⁾, u⁽⁰⁾, v⁽⁰⁾; storage_binary_values = storage_binary_values)
+                    add_no_good_cut!(
+                        scuc_masterproblem, x⁽⁰⁾, u⁽⁰⁾, v⁽⁰⁾; storage_binary_values = storage_binary_values)
                 end
             end
         end
@@ -302,25 +307,27 @@ function multiple_benders_decomposition_scuc(
         lower_bound = best_lower_bound,
         gap = final_gap,
         iterations = length(history),
-        incumbent = best_incumbent,
+        incumbent = best_incumbent
     )
 end
 
 process_memory_mb() = Sys.maxrss() / 1024.0^2
 
 function add_storage_logic_based_dominance_cuts!(
-    model::Model,
-    ret_dic::OrderedDict{Int64, Any},
-    x_value,
-    u_value,
-    v_value;
-    binary_tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_LOGIC_BINARY_TOL", "0.5")),
-    power_tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_LOGIC_POWER_TOL", "1e-7")),
+        model::Model,
+        ret_dic::OrderedDict{Int64, Any},
+        x_value,
+        u_value,
+        v_value;
+        binary_tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_LOGIC_BINARY_TOL", "0.5")),
+        power_tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_LOGIC_POWER_TOL", "1e-7"))
 )
     # These cuts remove storage mode patterns that were active in binaries but did
-    # not materially dispatch energy. They are dominance cuts, not feasibility
-    # requirements, so they are bounded per iteration and can be disabled by ENV.
-    if get(ENV, "BENDERS_ENABLE_STORAGE_LOGIC_CUTS", "1") == "0" || !has_master_storage_binary_variables(model)
+    # not materially dispatch energy. They are heuristic dominance cuts, not
+    # valid inequalities: when the storage model has transition binaries (α/β)
+    # and cycle limits, an "idle" charge/discharge mode can be required to avoid
+    # an extra transition. Keep them opt-in and bounded per iteration.
+    if get(ENV, "BENDERS_ENABLE_STORAGE_LOGIC_CUTS", "0") == "0" || !has_master_storage_binary_variables(model)
         return ConstraintRef[]
     end
     max_cuts = parse(Int64, get(ENV, "BENDERS_MAX_STORAGE_LOGIC_CUTS_PER_ITERATION", "5"))
@@ -330,13 +337,13 @@ function add_storage_logic_based_dominance_cuts!(
     for (s, ret) in ret_dic
         length(cut_refs) >= max_cuts && break
         if ret.is_feasible == true && has_storage_link_values(ret) && haskey(ret, :storage_dispatch)
-            unused_charge =
-                find_unused_active_storage_modes(ret.storage_values.charge, ret.storage_dispatch.charge_power, binary_tolerance, power_tolerance)
+            unused_charge = find_unused_active_storage_modes(
+                ret.storage_values.charge, ret.storage_dispatch.charge_power, binary_tolerance, power_tolerance)
             unused_discharge = find_unused_active_storage_modes(
                 ret.storage_values.discharge,
                 ret.storage_dispatch.discharge_power,
                 binary_tolerance,
-                power_tolerance,
+                power_tolerance
             )
             if !isempty(unused_charge) || !isempty(unused_discharge)
                 push!(
@@ -350,8 +357,8 @@ function add_storage_logic_based_dominance_cuts!(
                         v_value,
                         unused_charge,
                         unused_discharge;
-                        tolerance = binary_tolerance,
-                    ),
+                        tolerance = binary_tolerance
+                    )
                 )
             end
         end
@@ -373,15 +380,15 @@ function find_unused_active_storage_modes(status_values, dispatch_values, binary
 end
 
 function add_storage_mode_dominance_cut!(
-    model::Model,
-    scenario_id::Int64,
-    ret,
-    x_value,
-    u_value,
-    v_value,
-    unused_charge,
-    unused_discharge;
-    tolerance::Float64 = 0.5,
+        model::Model,
+        scenario_id::Int64,
+        ret,
+        x_value,
+        u_value,
+        v_value,
+        unused_charge,
+        unused_discharge;
+        tolerance::Float64 = 0.5
 )
     x = model[:x]
     u = model[:u]
@@ -391,41 +398,39 @@ function add_storage_mode_dominance_cut!(
     start = get_master_storage_variable_slice(model, :α, scenario_id, size(ret.storage_values.start, 1))
     stop = get_master_storage_variable_slice(model, :β, scenario_id, size(ret.storage_values.stop, 1))
 
-    mismatch_expr =
-        sum((x_value[i] >= tolerance) ? (1 - x[i]) : x[i] for i in eachindex(x)) +
-        sum((u_value[i] >= tolerance) ? (1 - u[i]) : u[i] for i in eachindex(u)) +
-        sum((v_value[i] >= tolerance) ? (1 - v[i]) : v[i] for i in eachindex(v))
+    mismatch_expr = sum((x_value[i] >= tolerance) ? (1 - x[i]) : x[i] for i in eachindex(x)) +
+                    sum((u_value[i] >= tolerance) ? (1 - u[i]) : u[i] for i in eachindex(u)) +
+                    sum((v_value[i] >= tolerance) ? (1 - v[i]) : v[i] for i in eachindex(v))
     mismatch_expr += storage_mismatch_expression(charge, ret.storage_values.charge, Set(unused_charge), tolerance)
     mismatch_expr += storage_mismatch_expression(discharge, ret.storage_values.discharge, Set(unused_discharge), tolerance)
     mismatch_expr += storage_mismatch_expression(start, ret.storage_values.start, Set{CartesianIndex{2}}(), tolerance)
     mismatch_expr += storage_mismatch_expression(stop, ret.storage_values.stop, Set{CartesianIndex{2}}(), tolerance)
 
-    prune_expr =
-        sum((1 - charge[idx] for idx in unused_charge); init = AffExpr(0.0)) +
-        sum((1 - discharge[idx] for idx in unused_discharge); init = AffExpr(0.0))
+    prune_expr = sum((1 - charge[idx] for idx in unused_charge); init = AffExpr(0.0)) +
+                 sum((1 - discharge[idx] for idx in unused_discharge); init = AffExpr(0.0))
     return @constraint(model, mismatch_expr + prune_expr >= 1)
 end
 
 function storage_mismatch_expression(vars, values, excluded_indices::Set{CartesianIndex{2}}, tolerance::Float64)
     vars === nothing && return AffExpr(0.0)
     return sum(if (idx in excluded_indices)
-        0.0
-    else
-        ((values[idx] >= tolerance) ? (1 - vars[idx]) : vars[idx])
-    end for idx in CartesianIndices(values))
+                   0.0
+               else
+                   ((values[idx] >= tolerance) ? (1 - vars[idx]) : vars[idx])
+               end for idx in CartesianIndices(values))
 end
 
 function collect_scenario_cut_candidates(
-    model::Model,
-    ret_dic::OrderedDict{Int64, Any},
-    theta_values,
-    NG::Int64,
-    NT::Int64,
-    NW::Int64,
-    ND::Int64,
-    NL::Int64;
-    tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_CUT_VIOLATION_TOL", "1e-5")),
-    incumbent = nothing,
+        model::Model,
+        ret_dic::OrderedDict{Int64, Any},
+        theta_values,
+        NG::Int64,
+        NT::Int64,
+        NW::Int64,
+        ND::Int64,
+        NL::Int64;
+        tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_CUT_VIOLATION_TOL", "1e-5")),
+        incumbent = nothing
 )
     candidate_cuts = Tuple{Float64, Int64, AffExpr}[]
     cut_mode = get(ENV, "BENDERS_OPTIMALITY_CUT_MODE", "dual_safe")
@@ -512,9 +517,9 @@ function add_conservative_integer_optimality_cuts!(model::Model, ret_dic::Ordere
 end
 
 function add_violated_scenario_optimality_cuts!(
-    model::Model,
-    candidate_cuts;
-    tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_CUT_VIOLATION_TOL", "1e-5")),
+        model::Model,
+        candidate_cuts;
+        tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_CUT_VIOLATION_TOL", "1e-5"))
 )
     if isempty(candidate_cuts)
         return 0
@@ -533,12 +538,12 @@ function add_violated_scenario_optimality_cuts!(
 end
 
 function add_jensen_cut_if_violated!(
-    model::Model,
-    jensen_subproblem_struct,
-    iter_value,
-    NG::Int64,
-    NT::Int64;
-    tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_JENSEN_CUT_TOL", "1e-5")),
+        model::Model,
+        jensen_subproblem_struct,
+        iter_value,
+        NG::Int64,
+        NT::Int64;
+        tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_JENSEN_CUT_TOL", "1e-5"))
 )
     if jensen_subproblem_struct === nothing
         return nothing
@@ -569,12 +574,12 @@ covering every scenario) in parallel when multi-threaded, and add violated cuts:
 `sum(θ[s] for s in group.scenarios) >= Q(x, E[ξ | group]) + π'(x - x̂)`.
 """
 function add_jensen_cuts_if_violated!(
-    model::Model,
-    jensen_groups,
-    iter_value,
-    NG::Int64,
-    NT::Int64;
-    tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_JENSEN_CUT_TOL", "1e-5")),
+        model::Model,
+        jensen_groups,
+        iter_value,
+        NG::Int64,
+        NT::Int64;
+        tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_JENSEN_CUT_TOL", "1e-5"))
 )
     added_refs = ConstraintRef[]
     (jensen_groups === nothing || isempty(jensen_groups)) && return added_refs
@@ -629,12 +634,12 @@ any frequency-infeasible commitment pattern `x_val[:, t₀]` generates a time-li
 cover logic cut `sum(x[i, t] for i where x_val[i, t₀] == 0) >= 1` for all `t = 1..NT`.
 """
 function add_frequency_monotone_logic_cuts!(
-    model::Model,
-    x_val,
-    units,
-    config_param,
-    seen_covers::Set{BitVector};
-    winds = nothing,
+        model::Model,
+        x_val,
+        units,
+        config_param,
+        seen_covers::Set{BitVector};
+        winds = nothing
 )
     added_refs = ConstraintRef[]
     if units === nothing ||
@@ -648,14 +653,29 @@ function add_frequency_monotone_logic_cuts!(
     f0_hz = frequency_env_float("FREQUENCY_BASE_HZ", 50.0)
     rocof_limit = frequency_env_float("FREQUENCY_ROCOF_LIMIT_HZ_PER_S", 5.0)
     qss_limit = frequency_env_float("FREQUENCY_QSS_LIMIT_HZ", 5.0)
-    contingency = frequency_contingency_size(units, maximum(units.p_max))
+    # Use the same contingency convention as the master and subproblem frequency
+    # constraints. `define_contingency_size` is the base contingency passed to
+    # `add_frequency_constraints!`; feeding `maximum(units.p_max)` directly here
+    # would generate logic cuts for a 100% contingency and can cut off the true
+    # optimum whenever the model uses the default 30% contingency.
+    base_contingency = if isdefined(@__MODULE__, :define_contingency_size)
+        define_contingency_size(units, NG)
+    else
+        maximum(units.p_max)
+    end
+    contingency = if isdefined(@__MODULE__, :frequency_contingency_size)
+        frequency_contingency_size(units, base_contingency)
+    else
+        base_contingency
+    end
     wind_support = wind_frequency_capacity_support(winds)
     damping_pu = qss_limit / max(f0_hz, eps(Float64))
     rocof_req = max(0.0, contingency * f0_hz / max(rocof_limit, eps(Float64)) - wind_support.inertia)
 
     for t0 in 1:NT
         inertia_t = sum(
-            2.0 * safe_frequency_coeff(units.Hg, i) * safe_frequency_coeff(units.p_max, i) * (x_val[i, t0] >= 0.5 ? 1.0 : 0.0) for i in 1:NG
+            2.0 * safe_frequency_coeff(units.Hg, i) * safe_frequency_coeff(units.p_max, i) *
+            (x_val[i, t0] >= 0.5 ? 1.0 : 0.0) for i in 1:NG
         )
         qss_t = sum(
             (max(0.0, safe_frequency_coeff(units.p_max, i) - safe_frequency_coeff(units.p_min, i)) +
@@ -684,13 +704,15 @@ function get_reduced_cost_optimality_cut_expression(model::Model, ret, iter_valu
     else
         x⁽⁰⁾, u⁽⁰⁾, v⁽⁰⁾ = iter_value
     end
-    cut_expr =
-        @expression(model, ret.θ + sum(ret.ray_x .* (model[:x] - x⁽⁰⁾)) + sum(ret.ray_u .* (model[:u] - u⁽⁰⁾)) + sum(ret.ray_v .* (model[:v] - v⁽⁰⁾)))
+    cut_expr = @expression(model,
+        ret.θ + sum(ret.ray_x .* (model[:x] - x⁽⁰⁾)) + sum(ret.ray_u .* (model[:u] - u⁽⁰⁾)) +
+        sum(ret.ray_v .* (model[:v] - v⁽⁰⁾)))
     cut_expr = add_storage_reduced_cost_terms!(cut_expr, model, ret, scenario_id)
     return cut_expr
 end
 
-function get_binary_integer_optimality_cut_expression(model::Model, ret, iter_value; scenario_id::Int64 = 1, tolerance::Float64 = 0.5)
+function get_binary_integer_optimality_cut_expression(
+        model::Model, ret, iter_value; scenario_id::Int64 = 1, tolerance::Float64 = 0.5)
     if iter_value === nothing
         x⁽⁰⁾ = value.(model[:x])
         u⁽⁰⁾ = value.(model[:u])
@@ -702,10 +724,9 @@ function get_binary_integer_optimality_cut_expression(model::Model, ret, iter_va
     x = model[:x]
     u = model[:u]
     v = model[:v]
-    matches_current_solution =
-        sum((x⁽⁰⁾[i] >= tolerance) ? x[i] : (1 - x[i]) for i in eachindex(x)) +
-        sum((u⁽⁰⁾[i] >= tolerance) ? u[i] : (1 - u[i]) for i in eachindex(u)) +
-        sum((v⁽⁰⁾[i] >= tolerance) ? v[i] : (1 - v[i]) for i in eachindex(v))
+    matches_current_solution = sum((x⁽⁰⁾[i] >= tolerance) ? x[i] : (1 - x[i]) for i in eachindex(x)) +
+                               sum((u⁽⁰⁾[i] >= tolerance) ? u[i] : (1 - u[i]) for i in eachindex(u)) +
+                               sum((v⁽⁰⁾[i] >= tolerance) ? v[i] : (1 - v[i]) for i in eachindex(v))
     binary_count = length(x) + length(u) + length(v)
     storage_matches, storage_binary_count = get_storage_binary_match_expression(model, ret, scenario_id, tolerance)
     matches_current_solution += storage_matches
@@ -714,11 +735,10 @@ function get_binary_integer_optimality_cut_expression(model::Model, ret, iter_va
 end
 
 function evaluate_reduced_cost_optimality_cut(ret, incumbent)
-    cut_value =
-        ret.θ +
-        sum(ret.ray_x .* (incumbent.x .- ret.x⁽⁰⁾)) +
-        sum(ret.ray_u .* (incumbent.u .- ret.u⁽⁰⁾)) +
-        sum(ret.ray_v .* (incumbent.v .- ret.v⁽⁰⁾))
+    cut_value = ret.θ +
+                sum(ret.ray_x .* (incumbent.x .- ret.x⁽⁰⁾)) +
+                sum(ret.ray_u .* (incumbent.u .- ret.u⁽⁰⁾)) +
+                sum(ret.ray_v .* (incumbent.v .- ret.v⁽⁰⁾))
     if incumbent.storage !== nothing && has_storage_link_values(ret)
         incumbent_storage = select_storage_binary_values_for_subproblem(incumbent.storage, ret.scenario_id, ret.storage_values)
         cut_value += sum(ret.storage_rays.charge .* (incumbent_storage.charge .- ret.storage_values.charge))
@@ -729,14 +749,14 @@ function evaluate_reduced_cost_optimality_cut(ret, incumbent)
     return cut_value
 end
 
-function add_no_good_cut!(model::Model, x_value, u_value, v_value; tolerance::Float64 = 0.5, storage_binary_values = nothing)
+function add_no_good_cut!(
+        model::Model, x_value, u_value, v_value; tolerance::Float64 = 0.5, storage_binary_values = nothing)
     x = model[:x]
     u = model[:u]
     v = model[:v]
-    expr =
-        sum((x_value[i] >= tolerance) ? (1 - x[i]) : x[i] for i in eachindex(x)) +
-        sum((u_value[i] >= tolerance) ? (1 - u[i]) : u[i] for i in eachindex(u)) +
-        sum((v_value[i] >= tolerance) ? (1 - v[i]) : v[i] for i in eachindex(v))
+    expr = sum((x_value[i] >= tolerance) ? (1 - x[i]) : x[i] for i in eachindex(x)) +
+           sum((u_value[i] >= tolerance) ? (1 - u[i]) : u[i] for i in eachindex(u)) +
+           sum((v_value[i] >= tolerance) ? (1 - v[i]) : v[i] for i in eachindex(v))
     if storage_binary_values !== nothing && has_master_storage_binary_variables(model)
         empty_excl = Set{CartesianIndex{2}}()
         expr += storage_mismatch_expression(model[:κ⁺], storage_binary_values.charge, empty_excl, tolerance)
@@ -749,14 +769,16 @@ end
 
 function has_master_storage_binary_variables(model::Model)
     object_dict = JuMP.object_dictionary(model)
-    return haskey(object_dict, :κ⁺) && haskey(object_dict, :κ⁻) && haskey(object_dict, :α) && haskey(object_dict, :β) && !isempty(model[:κ⁺])
+    return haskey(object_dict, :κ⁺) && haskey(object_dict, :κ⁻) && haskey(object_dict, :α) && haskey(object_dict, :β) &&
+           !isempty(model[:κ⁺])
 end
 
 function get_master_storage_binary_values(model::Model)
     if !has_master_storage_binary_variables(model)
         return nothing
     end
-    return (charge = value.(model[:κ⁺]), discharge = value.(model[:κ⁻]), start = value.(model[:α]), stop = value.(model[:β]))
+    return (charge = value.(model[:κ⁺]), discharge = value.(model[:κ⁻]),
+        start = value.(model[:α]), stop = value.(model[:β]))
 end
 
 function has_storage_link_values(storage_values::NamedTuple)
@@ -796,7 +818,7 @@ function slice_storage_binary_values(storage_values, scenario_id::Int64, rows::I
         charge = storage_values.charge[start_idx:stop_idx, :],
         discharge = storage_values.discharge[start_idx:stop_idx, :],
         start = storage_values.start[start_idx:stop_idx, :],
-        stop = storage_values.stop[start_idx:stop_idx, :],
+        stop = storage_values.stop[start_idx:stop_idx, :]
     )
 end
 
@@ -845,15 +867,15 @@ function get_storage_binary_match_expression(model::Model, ret, scenario_id::Int
     start = get_master_storage_variable_slice(model, :α, scenario_id, size(ret.storage_values.start, 1))
     stop = get_master_storage_variable_slice(model, :β, scenario_id, size(ret.storage_values.stop, 1))
     charge === nothing && return (AffExpr(0.0), 0)
-    matches =
-        sum((ret.storage_values.charge[i] >= tolerance) ? charge[i] : (1 - charge[i]) for i in eachindex(charge)) +
-        sum(if (ret.storage_values.discharge[i] >= tolerance)
-            discharge[i]
-        else
-            (1 - discharge[i])
-        end for i in eachindex(discharge)) +
-        sum((ret.storage_values.start[i] >= tolerance) ? start[i] : (1 - start[i]) for i in eachindex(start)) +
-        sum((ret.storage_values.stop[i] >= tolerance) ? stop[i] : (1 - stop[i]) for i in eachindex(stop))
+    matches = sum((ret.storage_values.charge[i] >= tolerance) ? charge[i] : (1 - charge[i])
+              for i in eachindex(charge)) +
+              sum(if (ret.storage_values.discharge[i] >= tolerance)
+                      discharge[i]
+                  else
+                      (1 - discharge[i])
+                  end for i in eachindex(discharge)) +
+              sum((ret.storage_values.start[i] >= tolerance) ? start[i] : (1 - start[i]) for i in eachindex(start)) +
+              sum((ret.storage_values.stop[i] >= tolerance) ? stop[i] : (1 - stop[i]) for i in eachindex(stop))
     return matches, length(charge) + length(discharge) + length(start) + length(stop)
 end
 
@@ -879,9 +901,13 @@ Calculates and updates the global upper and lower bounds for the Benders decompo
 - `flag`: A boolean indicating if all subproblems are jointly feasible.
 """
 
-function get_upper_lower_bounds(scuc_masterproblem::Model, ret_dic::OrderedDict{Int64, Any}, best_upper_bound, best_lower_bound, lower_bound)
+function get_upper_lower_bounds(
+        scuc_masterproblem::Model, ret_dic::OrderedDict{Int64, Any}, best_upper_bound, best_lower_bound, lower_bound)
     # flag = all(s -> s.is_feasible, ret_dic)
     flag = all(ret.is_feasible for ret in values(ret_dic))
+    # The master objective bound is a valid global lower bound regardless of
+    # whether recourse turned out to be feasible.
+    best_lower_bound = max(best_lower_bound, lower_bound)
 
     if flag == true
         expected_θ = sum(ret.θ for ret in values(ret_dic))
@@ -889,7 +915,6 @@ function get_upper_lower_bounds(scuc_masterproblem::Model, ret_dic::OrderedDict{
         recourse_estimate = theta_value isa AbstractArray ? sum(value.(theta_value)) : value(theta_value)
         current_upper_bound = objective_value(scuc_masterproblem) - recourse_estimate + expected_θ
         best_upper_bound = min(best_upper_bound, current_upper_bound)
-        best_lower_bound = max(best_lower_bound, lower_bound)
     else
         current_upper_bound = missing
     end
@@ -904,7 +929,8 @@ Evaluates the relative gap between the best upper and lower bounds to determine 
 Returns 1 if convergence criteria are successfully met.
 """
 
-function check_Bender_convergence(best_upper_bound, best_lower_bound, current_upper_bound, iteration, ABSOLUTE_OPTIMIZATION_GAP, NUMERICAL_TOLERANCE)
+function check_Bender_convergence(best_upper_bound, best_lower_bound, current_upper_bound,
+        iteration, ABSOLUTE_OPTIMIZATION_GAP, NUMERICAL_TOLERANCE)
     flag = 0
     # Calculate gap with best bounds
     gap = abs(best_upper_bound - best_lower_bound) / (abs(best_upper_bound) + NUMERICAL_TOLERANCE)
@@ -936,14 +962,14 @@ Solves a batch of scenario subproblems iteratively with fixed first-stage variab
 Returns a dictionary containing feasibility status, objective values, and duals for each scenario.
 """
 function batch_solve_subproblem_with_feasibility_cut(
-    batch_scuc_subproblem_dic::OrderedDict,
-    x,
-    u,
-    v,
-    NG::Int64,
-    NT::Int64,
-    NS::Int64 = 1;
-    storage_binary_values = nothing,
+        batch_scuc_subproblem_dic::OrderedDict,
+        x,
+        u,
+        v,
+        NG::Int64,
+        NT::Int64,
+        NS::Int64 = 1;
+        storage_binary_values = nothing
 )
     ret_dic = OrderedDict{Int64, Any}()
     if should_solve_subproblems_in_parallel(NS)
@@ -965,7 +991,7 @@ function batch_solve_subproblem_with_feasibility_cut(
                 NG,
                 NT;
                 scenario_id = s,
-                storage_binary_values = scenario_storage_values,
+                storage_binary_values = scenario_storage_values
             )
             ret_vec[s] = if isdefined(@__MODULE__, :with_solver_options) && isdefined(@__MODULE__, :with_uc_optimizer)
                 with_solver_options(parent_opts) do
@@ -980,7 +1006,8 @@ function batch_solve_subproblem_with_feasibility_cut(
         end
     else
         for s in 1:NS
-            scenario_storage_values = select_storage_binary_values_for_subproblem(storage_binary_values, s, batch_scuc_subproblem_dic[s].model)
+            scenario_storage_values = select_storage_binary_values_for_subproblem(
+                storage_binary_values, s, batch_scuc_subproblem_dic[s].model)
             ret = solve_subproblem_with_feasibility_cut(
                 batch_scuc_subproblem_dic[s]::SCUC_Model,
                 x,
@@ -989,7 +1016,7 @@ function batch_solve_subproblem_with_feasibility_cut(
                 NG,
                 NT;
                 scenario_id = s,
-                storage_binary_values = scenario_storage_values,
+                storage_binary_values = scenario_storage_values
             )
             ret_dic[s] = ret
         end
@@ -1014,9 +1041,12 @@ function maybe_get_dual_coefficients(scuc_subproblem_dic::SCUC_Model, opti_termi
         return Dict{Symbol, dual_subprob_expr_coefficient}()
     end
     constraints = scuc_subproblem_dic.reformated_constraints
-    res_smaller_than = get_dual_constrs_coefficient(scuc_subproblem_dic, constraints._smaller_than, opti_termination_status, NT, NG)
-    res_equal_to = get_dual_constrs_coefficient(scuc_subproblem_dic, constraints._equal_to, opti_termination_status, NT, NG)
-    res_greater_than = get_dual_constrs_coefficient(scuc_subproblem_dic, constraints._greater_than, opti_termination_status, NT, NG)
+    res_smaller_than = get_dual_constrs_coefficient(
+        scuc_subproblem_dic, constraints._smaller_than, opti_termination_status, NT, NG)
+    res_equal_to = get_dual_constrs_coefficient(
+        scuc_subproblem_dic, constraints._equal_to, opti_termination_status, NT, NG)
+    res_greater_than = get_dual_constrs_coefficient(
+        scuc_subproblem_dic, constraints._greater_than, opti_termination_status, NT, NG)
     return merge(res_equal_to, res_smaller_than, res_greater_than)
 end
 
@@ -1028,7 +1058,7 @@ function maybe_get_dual_detail_dictionaries(scuc_subproblem_dic::SCUC_Model, opt
     return (
         smaller = Dict(k => dual_getter.(v) for (k, v) in scuc_subproblem_dic.reformated_constraints._smaller_than),
         greater = Dict(k => dual_getter.(v) for (k, v) in scuc_subproblem_dic.reformated_constraints._greater_than),
-        equal = Dict(k => dual_getter.(v) for (k, v) in scuc_subproblem_dic.reformated_constraints._equal_to),
+        equal = Dict(k => dual_getter.(v) for (k, v) in scuc_subproblem_dic.reformated_constraints._equal_to)
     )
 end
 
@@ -1039,14 +1069,14 @@ Fixes the first-stage variables for a single scenario subproblem, evaluates it, 
 """
 
 function solve_subproblem_with_feasibility_cut(
-    scuc_subproblem_dic::SCUC_Model,
-    x,
-    u,
-    v,
-    NG::Int64,
-    NT::Int64;
-    scenario_id::Int64 = 1,
-    storage_binary_values = nothing,
+        scuc_subproblem_dic::SCUC_Model,
+        x,
+        u,
+        v,
+        NG::Int64,
+        NT::Int64;
+        scenario_id::Int64 = 1,
+        storage_binary_values = nothing
 )
     scuc_subproblem = scuc_subproblem_dic.model
 
@@ -1124,7 +1154,7 @@ function solve_subproblem_with_feasibility_cut(
             # NOTE - additional dual info
             dual_smaller_than_constr_dic = dual_details.smaller,
             dual_greater_than_constr_dic = dual_details.greater,
-            dual_equal_to_constr_dic = dual_details.equal,
+            dual_equal_to_constr_dic = dual_details.equal
         )
     else
         # Get Farkas certificate (dual rays) for infeasibility
@@ -1152,7 +1182,7 @@ function solve_subproblem_with_feasibility_cut(
             # NOTE - additional dual info
             dual_smaller_than_constr_dic = dual_details.smaller,
             dual_greater_than_constr_dic = dual_details.greater,
-            dual_equal_to_constr_dic = dual_details.equal,
+            dual_equal_to_constr_dic = dual_details.equal
         )
     end
 end
@@ -1167,7 +1197,8 @@ function ensure_benders_linking_constraints!(model::Model)
         @constraint(model, benders_link_u[g = axes(u, 1), t = axes(u, 2)], u[g, t] == 0.0)
         @constraint(model, benders_link_v[g = axes(v, 1), t = axes(v, 2)], v[g, t] == 0.0)
     end
-    if haskey(object_dict, :κ⁺) && !isempty(model[:κ⁺]) && !haskey(JuMP.object_dictionary(model), :benders_link_kappa_charge)
+    if haskey(object_dict, :κ⁺) && !isempty(model[:κ⁺]) &&
+       !haskey(JuMP.object_dictionary(model), :benders_link_kappa_charge)
         κ⁺ = model[:κ⁺]
         κ⁻ = model[:κ⁻]
         α = model[:α]
@@ -1182,7 +1213,7 @@ function ensure_benders_linking_constraints!(model::Model)
             charge = model[:benders_link_kappa_charge],
             discharge = model[:benders_link_kappa_discharge],
             start = model[:benders_link_storage_start],
-            stop = model[:benders_link_storage_stop],
+            stop = model[:benders_link_storage_stop]
         )
     else
         nothing
@@ -1199,7 +1230,7 @@ function normalize_storage_link_values(storage_binary_values, storage_links)
             charge = zeros(size(storage_links.charge)),
             discharge = zeros(size(storage_links.discharge)),
             start = zeros(size(storage_links.start)),
-            stop = zeros(size(storage_links.stop)),
+            stop = zeros(size(storage_links.stop))
         )
     end
     return storage_binary_values
@@ -1213,7 +1244,7 @@ function get_storage_link_duals(storage_links, opti_termination_status::Bool)
         charge = dual.(storage_links.charge),
         discharge = dual.(storage_links.discharge),
         start = dual.(storage_links.start),
-        stop = dual.(storage_links.stop),
+        stop = dual.(storage_links.stop)
     )
 end
 

@@ -64,7 +64,7 @@ function build_data_center_response_grid(num_breakpoints::Int, data_center_count
         fv2_2_plus_grid = fv2_plus_grid .^ 2,
         fv2_2_minus_grid = fv2_minus_grid .^ 2,
         fv2lambda_2_plus_grid = fv2lambda_plus_grid .^ 2,
-        fv2lambda_2_minus_grid = fv2lambda_minus_grid .^ 2,
+        fv2lambda_2_minus_grid = fv2lambda_minus_grid .^ 2
     )
 end
 

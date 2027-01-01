@@ -45,7 +45,7 @@ function UCProblemData(data::NamedTuple)
         Int64(data.NC),
         Int64(data.ND2),
         Int64(data.NW),
-        Int64(data.NS),
+        Int64(data.NS)
     )
 end
 
@@ -82,16 +82,17 @@ struct PCMAlgorithm <: AbstractUCAlgorithm
     performance_mode::Symbol
 end
 function PCMAlgorithm(;
-    method::Symbol = :standard,
-    profile::Symbol = :baseline,
-    intervals::Union{Nothing, Int} = nothing,
-    window_hours::Union{Nothing, Int} = nothing,
-    performance_mode::Symbol = :fast,
+        method::Symbol = :standard,
+        profile::Symbol = :baseline,
+        intervals::Union{Nothing, Int} = nothing,
+        window_hours::Union{Nothing, Int} = nothing,
+        performance_mode::Symbol = :fast
 )
     canon = if isdefined(@__MODULE__, :pcm_method_spec)
         pcm_method_spec(method)[1]
     else
-        method in (:standard, :clustered, :clustered_pcm, :adaptive_overlap, :clustered_overlap, :clustered_adaptive_overlap, :benchmark, :integrated) ||
+        method in (:standard, :clustered, :clustered_pcm, :adaptive_overlap,
+            :clustered_overlap, :clustered_adaptive_overlap, :benchmark, :integrated) ||
             throw(ArgumentError("Unsupported PCM method: $(method)"))
         method
     end
@@ -122,22 +123,22 @@ struct UCInputSpec
     data_file::Union{Nothing, String}
 
     function UCInputSpec(
-        source::Symbol,
-        scenario_limit::Int64,
-        sys::Any,
-        case_name::Union{Nothing, String},
-        case_category::Any,
-        case_dir::String,
-        data_center_buses::Vector{Int},
-        data_center_pmax::Vector{Float64},
-        frequency_parameters::Any,
-        data_centers::Any,
-        horizon::Int64,
-        data_file::Union{Nothing, String} = nothing,
+            source::Symbol,
+            scenario_limit::Int64,
+            sys::Any,
+            case_name::Union{Nothing, String},
+            case_category::Any,
+            case_dir::String,
+            data_center_buses::Vector{Int},
+            data_center_pmax::Vector{Float64},
+            frequency_parameters::Any,
+            data_centers::Any,
+            horizon::Int64,
+            data_file::Union{Nothing, String} = nothing
     )
         return new(
             source, scenario_limit, sys, case_name, case_category, case_dir,
-            data_center_buses, data_center_pmax, frequency_parameters, data_centers, horizon, data_file,
+            data_center_buses, data_center_pmax, frequency_parameters, data_centers, horizon, data_file
         )
     end
 end
@@ -152,13 +153,13 @@ struct UCSolveRequest
     solver_options::Any
 
     function UCSolveRequest(
-        algorithm::Symbol,
-        input::UCInputSpec,
-        calibration::Any,
-        output_dir::Union{Nothing, String},
-        verbosity::Symbol,
-        optimizer::Any = nothing,
-        solver_options::Any = nothing,
+            algorithm::Symbol,
+            input::UCInputSpec,
+            calibration::Any,
+            output_dir::Union{Nothing, String},
+            verbosity::Symbol,
+            optimizer::Any = nothing,
+            solver_options::Any = nothing
     )
         return new(algorithm, input, calibration, output_dir, verbosity, optimizer, solver_options)
     end
@@ -229,11 +230,11 @@ struct UCSolveResult{T <: NamedTuple}
 end
 
 function UCSolveResult(
-    algorithm::Symbol,
-    input::Symbol,
-    output_dir::String,
-    details::T;
-    runtime_seconds::Union{Nothing, Real} = nothing,
+        algorithm::Symbol,
+        input::Symbol,
+        output_dir::String,
+        details::T;
+        runtime_seconds::Union{Nothing, Real} = nothing
 ) where {T <: NamedTuple}
     status, objective, lower_bound, gap, rt = _extract_uc_result_summary(details, runtime_seconds)
     return UCSolveResult{T}(
@@ -245,7 +246,7 @@ function UCSolveResult(
         lower_bound,
         gap,
         rt,
-        details,
+        details
     )
 end
 
@@ -258,7 +259,7 @@ const _UC_RESULT_CORE_FIELDS = (
     :lower_bound,
     :gap,
     :runtime_seconds,
-    :details,
+    :details
 )
 
 function Base.getproperty(result::UCSolveResult, name::Symbol)
@@ -324,7 +325,7 @@ function UCScheduleResult(raw::AbstractDict{String})
         _as_schedule_matrix(raw_dict, "seq_sr⁺"),
         _as_schedule_matrix(raw_dict, "seq_sr⁻"),
         total_cost,
-        raw_dict,
+        raw_dict
     )
 end
 
@@ -364,16 +365,16 @@ struct BendersSetup
     jensen_groups::Any
 
     function BendersSetup(
-        master_model, sub_model, master_struct, sub_struct, batch_subproblems,
-        config_param, units, lines, loads, winds, psses,
-        NB, NG, NL, ND, NS, NT, NC, ND2, data_centers, data,
-        jensen_groups = nothing,
+            master_model, sub_model, master_struct, sub_struct, batch_subproblems,
+            config_param, units, lines, loads, winds, psses,
+            NB, NG, NL, ND, NS, NT, NC, ND2, data_centers, data,
+            jensen_groups = nothing
     )
         return new(
             master_model, sub_model, master_struct, sub_struct, batch_subproblems,
             config_param, units, lines, loads, winds, psses,
             Int64(NB), Int64(NG), Int64(NL), Int64(ND), Int64(NS), Int64(NT), Int64(NC), Int64(ND2),
-            data_centers, data, jensen_groups,
+            data_centers, data, jensen_groups
         )
     end
 end
@@ -403,7 +404,7 @@ const _BENDERS_LEGACY_FIELDS = (
     :NT,
     :NC,
     :ND2,
-    :data_centers,
+    :data_centers
 )
 
 function Base.iterate(setup::BendersSetup, state::Int = 1)

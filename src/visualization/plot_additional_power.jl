@@ -43,15 +43,15 @@ end
 # Plots.plot!(sum_Bess_enhanced[1:1201, 1]; label = "CCFDUC")
 
 function draw_SFR_additionalpower(
-    sum_ConventionalUnitsPower_bench,
-    sum_WindPower_bench,
-    sum_Bess_bench,
-    sum_ConventionalUnitsPower_proposed,
-    sum_WindPower_proposed,
-    sum_Bess_proposed,
-    sum_ConventionalUnitsPower_enhanced,
-    sum_WindPower_enhanced,
-    sum_Bess_enhanced,
+        sum_ConventionalUnitsPower_bench,
+        sum_WindPower_bench,
+        sum_Bess_bench,
+        sum_ConventionalUnitsPower_proposed,
+        sum_WindPower_proposed,
+        sum_Bess_proposed,
+        sum_ConventionalUnitsPower_enhanced,
+        sum_WindPower_enhanced,
+        sum_Bess_enhanced
 )
     # p1 = Plots.plot(collect(0:0.05:60),
     # 	sum_ConventionalUnitsPower_bench[1:1201, 1] .+ sum_WindPower_bench[1:1201, 1] .+ sum_Bess_bench[1:1201, 1];
@@ -74,7 +74,8 @@ function draw_SFR_additionalpower(
 
     p1 = Plots.plot(
         collect(0:0.05:30),
-        sum_ConventionalUnitsPower_proposed[1:601, 1] .+ sum_WindPower_proposed[1:601, 1] .+ sum_Bess_proposed[1:601, 1];
+        sum_ConventionalUnitsPower_proposed[1:601, 1] .+ sum_WindPower_proposed[1:601, 1] .+
+        sum_Bess_proposed[1:601, 1];
         xlims = (0, 30),
         ylims = (0, 0.35),
         size = (300, 300),
@@ -93,7 +94,7 @@ function draw_SFR_additionalpower(
         la = 0.75,
         # ls = :dash,
         grid = :true,
-        xticks = (collect(0:10:30), collect(0:10:30)),
+        xticks = (collect(0:10:30), collect(0:10:30))
     )
 
     # p1 = Plots.plot!(collect(0:0.05:60), sum_ConventionalUnitsPower_proposed[1:1201, 1] .+ sum_WindPower_proposed[1:1201, 1] .+ sum_Bess_proposed[1:1201, 1];
@@ -101,11 +102,12 @@ function draw_SFR_additionalpower(
     # 	lw = 2.0)
     p1 = Plots.plot!(
         collect(0:0.05:60),
-        sum_ConventionalUnitsPower_enhanced[1:1201, 1] .+ sum_WindPower_enhanced[1:1201, 1] .+ sum_Bess_enhanced[1:1201, 1];
+        sum_ConventionalUnitsPower_enhanced[1:1201, 1] .+ sum_WindPower_enhanced[1:1201, 1] .+
+        sum_Bess_enhanced[1:1201, 1];
         label = "CCFDUC",
         la = 0.5,
         lc = :blue,
-        lw = 3.0,
+        lw = 3.0
     )
 
     return p1

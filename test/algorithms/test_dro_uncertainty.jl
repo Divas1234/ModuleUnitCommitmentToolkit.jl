@@ -1,8 +1,6 @@
 @testset "Wasserstein DRO utilities" begin
-    winds_freq_param = [
-        1.0 1.0 0.05 0.0 0.0 0.1
-        1.0 1.0 0.05 0.0 0.0 0.1
-    ]
+    winds_freq_param = [1.0 1.0 0.05 0.0 0.0 0.1
+                        1.0 1.0 0.05 0.0 0.0 0.1]
     winds, _ = genscenario(winds_freq_param, 1; scenario_limit = 4)
 
     dro_model = build_renewable_dro_model(winds)

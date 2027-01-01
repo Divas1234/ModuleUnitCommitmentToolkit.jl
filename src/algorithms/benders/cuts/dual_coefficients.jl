@@ -42,9 +42,12 @@ function get_dual_constrs_coefficient(current_model::SCUC_Model, constrs, opti_t
             throw(ArgumentError("Unsupported constraint container type $(typeof(value)) for key $(key)"))
         end
 
-        x_coeff, x_sort_order, x_alignment_flag = get_x_coeff_vectors_from_constr(key, current_model.model, value, NT, NG)
-        u_coeff, u_sort_order, u_alignment_flag = get_u_coeff_vectors_from_constr(key, current_model.model, value, NT, NG)
-        v_coeff, v_sort_order, v_alignment_flag = get_v_coeff_vectors_from_constr(key, current_model.model, value, NT, NG)
+        x_coeff, x_sort_order, x_alignment_flag = get_x_coeff_vectors_from_constr(
+            key, current_model.model, value, NT, NG)
+        u_coeff, u_sort_order, u_alignment_flag = get_u_coeff_vectors_from_constr(
+            key, current_model.model, value, NT, NG)
+        v_coeff, v_sort_order, v_alignment_flag = get_v_coeff_vectors_from_constr(
+            key, current_model.model, value, NT, NG)
 
         length(Set([x_sort_order, u_sort_order, v_sort_order])) <= 2 ||
             error("Conflicting dual variable sort orders for constraint $(key): x=$(x_sort_order), u=$(u_sort_order), v=$(v_sort_order)")
@@ -63,7 +66,7 @@ function get_dual_constrs_coefficient(current_model::SCUC_Model, constrs, opti_t
             u_alignment_flag = (!isnothing(u_alignment_flag) ? u_alignment_flag : nothing),
             v_alignment_flag = (!isnothing(v_alignment_flag) ? v_alignment_flag : nothing),
             dual_coeffVector = dual_coeff,
-            operator_associativity = operator_ass,
+            operator_associativity = operator_ass
         )
     end
 

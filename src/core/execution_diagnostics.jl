@@ -61,17 +61,17 @@ function print_example_run_usage(script_path::AbstractString; supports_fast::Boo
 end
 
 function parse_example_run_args(
-    args::AbstractVector{<:AbstractString};
-    default_scenarios::Int = 2,
-    fast_direct::Bool = false,
-    show_constraints::Bool = false,
-    show_integrity::Bool = false,
-    show_solver_log::Bool = false,
-    show_results::Bool = true,
-    show_artifacts::Bool = true,
-    save_log::Bool = true,
-    log_file::Union{Nothing, String} = nothing,
-    verbosity::Symbol = :summary,
+        args::AbstractVector{<:AbstractString};
+        default_scenarios::Int = 2,
+        fast_direct::Bool = false,
+        show_constraints::Bool = false,
+        show_integrity::Bool = false,
+        show_solver_log::Bool = false,
+        show_results::Bool = true,
+        show_artifacts::Bool = true,
+        save_log::Bool = true,
+        log_file::Union{Nothing, String} = nothing,
+        verbosity::Symbol = :summary
 )
     all_env = _example_env_flag("UC_EXAMPLE_DETAILS", false)
     resolved_solver_log = show_solver_log || all_env || _example_env_flag("UC_SHOW_SOLVER_LOG", false)
@@ -85,7 +85,7 @@ function parse_example_run_args(
         show_results = show_results,
         show_artifacts = show_artifacts,
         save_log = save_log,
-        log_file = log_file,
+        log_file = log_file
     )
 
     for raw in args
@@ -153,17 +153,17 @@ Build a `UCExampleOptions` from explicit keyword defaults when `args` is empty,
 or parse CLI overrides from `args` (inheriting `scenario_limit` as default).
 """
 function resolve_uc_example_options(
-    args::AbstractVector{<:AbstractString};
-    scenario_limit::Int = 2,
-    fast_direct::Bool = false,
-    show_constraints::Bool = false,
-    show_integrity::Bool = false,
-    show_solver_log::Bool = false,
-    show_results::Bool = true,
-    show_artifacts::Bool = true,
-    save_log::Bool = true,
-    log_file::Union{Nothing, String} = nothing,
-    verbosity::Symbol = :summary,
+        args::AbstractVector{<:AbstractString};
+        scenario_limit::Int = 2,
+        fast_direct::Bool = false,
+        show_constraints::Bool = false,
+        show_integrity::Bool = false,
+        show_solver_log::Bool = false,
+        show_results::Bool = true,
+        show_artifacts::Bool = true,
+        save_log::Bool = true,
+        log_file::Union{Nothing, String} = nothing,
+        verbosity::Symbol = :summary
 )
     return parse_example_run_args(
         args;
@@ -176,7 +176,7 @@ function resolve_uc_example_options(
         show_artifacts = show_artifacts,
         save_log = save_log,
         log_file = log_file,
-        verbosity = verbosity,
+        verbosity = verbosity
     )
 end
 
@@ -199,12 +199,13 @@ function _print_constraint_inventory(log_lines::Vector{String}, cfg::UCConfig, p
         ("Piecewise Linear Fuel Cost ($(cfg.num_segments) segments)", cfg.is_piecewise_linear == 1),
         ("Active Load & Load/Wind Curtailment Limits", cfg.is_active_load == 1),
         ("System Power Balance & Spinning Reserve Limits", cfg.is_system_con == 1),
-        ("Stochastic Wind Integration ($(prob.NW) wind farms x $(prob.NS) scenarios)", cfg.is_wind_unit_con == 1 && cfg.is_wind_integration == 1),
+        ("Stochastic Wind Integration ($(prob.NW) wind farms x $(prob.NS) scenarios)",
+            cfg.is_wind_unit_con == 1 && cfg.is_wind_integration == 1),
         ("Transmission Network DC-OPF Limits ($(prob.NL) lines)", cfg.is_network_con == 1),
         ("Battery Energy Storage / BESS Constraints ($(prob.NC) units)", cfg.consider_bess == 1 && prob.NC > 0),
         ("Data Center Flexible Load Constraints ($(prob.ND2) sites)", cfg.consider_data_center == 1 && prob.ND2 > 0),
         ("Frequency Security (Nadir / QSS / RoCoF) Constraints", cfg.consider_frequency_control == 1),
-        ("Multi-Cut Benders Disaggregation", cfg.consider_multi_cuts == 1),
+        ("Multi-Cut Benders Disaggregation", cfg.consider_multi_cuts == 1)
     ]
     active_count = 0
     for (name, enabled) in items
@@ -225,12 +226,17 @@ function _print_integrity_report(log_lines::Vector{String}, prob::UCProblemData)
     peak_load = maximum(sum(prob.loads.load_curve; dims = 1))
     checks = [
         ("Core validate_inputs(UCProblemData)", base_ok),
-        ("Dimensions positive (NB=$(prob.NB), NG=$(prob.NG), NL=$(prob.NL), ND=$(prob.ND), NT=$(prob.NT), NS=$(prob.NS))", prob.NB > 0 && prob.NG > 0 && prob.NT > 0 && prob.NS > 0),
+        (
+            "Dimensions positive (NB=$(prob.NB), NG=$(prob.NG), NL=$(prob.NL), ND=$(prob.ND), NT=$(prob.NT), NS=$(prob.NS))",
+            prob.NB > 0 && prob.NG > 0 && prob.NT > 0 && prob.NS > 0),
         ("Generator bounds valid (all p_max >= p_min)", all(prob.units.p_max .>= prob.units.p_min)),
         ("Transmission line limits non-negative", all(prob.lines.p_max .>= 0)),
-        ("Load curve finite and non-negative", all(isfinite, prob.loads.load_curve) && all(prob.loads.load_curve .>= 0)),
-        ("Wind scenarios finite and non-negative", all(isfinite, prob.winds.scenarios_curve) && all(prob.winds.scenarios_curve .>= 0)),
-        (@sprintf("Generation adequacy (Total Pmax=%.2f >= Peak Load=%.2f)", total_pmax, peak_load), total_pmax >= peak_load),
+        ("Load curve finite and non-negative",
+            all(isfinite, prob.loads.load_curve) && all(prob.loads.load_curve .>= 0)),
+        ("Wind scenarios finite and non-negative",
+            all(isfinite, prob.winds.scenarios_curve) && all(prob.winds.scenarios_curve .>= 0)),
+        (@sprintf("Generation adequacy (Total Pmax=%.2f >= Peak Load=%.2f)", total_pmax, peak_load),
+            total_pmax >= peak_load)
     ]
     passed = count(last, checks)
     for (label, ok) in checks
@@ -281,7 +287,8 @@ function _print_key_results(log_lines::Vector{String}, result::UCSolveResult, el
     return nothing
 end
 
-function _print_artifact_report(log_lines::Vector{String}, output_dir::AbstractString, before_snap::Dict{String, Float64}, after_snap::Dict{String, Float64})
+function _print_artifact_report(log_lines::Vector{String}, output_dir::AbstractString,
+        before_snap::Dict{String, Float64}, after_snap::Dict{String, Float64})
     _diag_emit(log_lines, "\n[5/6] Result Persistence & Saved Folders")
     _diag_emit(log_lines, "-"^72)
     _diag_emit(log_lines, "  Saved Timestamp : $(_diag_timestamp())")
@@ -335,7 +342,7 @@ function _run_with_terminal_tee(fn::Function, log_lines::Vector{String})
     result = try
         redirect_stdout(pipe.in) do
             redirect_stderr(pipe.in) do
-                fn()
+                return fn()
             end
         end
     finally
@@ -358,37 +365,42 @@ Execute a UC algorithm example with structured 6-stage terminal observability an
 optional persistent log file output (capturing the full optimization process).
 """
 function run_uc_example_workflow(
-    alg::AbstractUCAlgorithm,
-    opts::UCExampleOptions;
-    algo_name::AbstractString,
-    input::Symbol = :excel,
-    calibration = NamedTuple(),
-    optimizer = nothing,
-    extra_kwargs...,
+        alg::AbstractUCAlgorithm,
+        opts::UCExampleOptions;
+        algo_name::AbstractString,
+        input::Symbol = :excel,
+        calibration = NamedTuple(),
+        optimizer = nothing,
+        extra_kwargs...
 )
     log_lines = String[]
     ts_tag = Dates.format(now(), "yyyymmdd_HHMMSS")
     extra_dict = Dict{Symbol, Any}(pairs(extra_kwargs))
     explicit_out = get(extra_dict, :output_dir, nothing)
     output_root = _run_with_uc_context(calibration, explicit_out; detailed = false) do
-        explicit_out === nothing ? uc_output_root() : uc_output_dir(explicit_out)
+        return explicit_out === nothing ? uc_output_root() : uc_output_dir(explicit_out)
     end
-    resolved_log = opts.save_log ? something(opts.log_file, joinpath(output_root, "logs", "$(algo_name)_example_$(ts_tag).log")) : nothing
+    resolved_log = if opts.save_log
+        something(opts.log_file, joinpath(output_root, "logs", "$(algo_name)_example_$(ts_tag).log"))
+    else
+        nothing
+    end
 
     _diag_emit(log_lines, "="^72)
     _diag_emit(log_lines, "UC Example Run :: $(uppercase(String(algo_name)))  |  $(_diag_timestamp())")
-    _diag_emit(log_lines, "  Scenarios=$(opts.scenario_limit), Verbosity=$(opts.verbosity), Constraints=$(opts.show_constraints), Integrity=$(opts.show_integrity), SolverLog=$(opts.show_solver_log)")
+    _diag_emit(log_lines,
+        "  Scenarios=$(opts.scenario_limit), Verbosity=$(opts.verbosity), Constraints=$(opts.show_constraints), Integrity=$(opts.show_integrity), SolverLog=$(opts.show_solver_log)")
     _diag_emit(log_lines, "="^72)
 
     if opts.show_constraints || opts.show_integrity
         input_kw_keys = (
             :use_powersystems, :sys, :case_name, :case_category, :case_dir,
             :data_center_buses, :data_center_pmax, :frequency_parameters,
-            :data_centers, :horizon, :data_file,
+            :data_centers, :horizon, :data_file
         )
         load_kwargs = (; (k => extra_dict[k] for k in input_kw_keys if haskey(extra_dict, k))...)
         raw_data = _run_with_uc_context(calibration, explicit_out; detailed = false) do
-            load_uc_data(; input = input, scenario_limit = opts.scenario_limit, load_kwargs...)
+            return load_uc_data(; input = input, scenario_limit = opts.scenario_limit, load_kwargs...)
         end
         prob = UCProblemData(raw_data)
         opts.show_constraints && _print_constraint_inventory(log_lines, prob.config_param, prob)
@@ -402,7 +414,8 @@ function run_uc_example_workflow(
     _diag_emit(log_lines, "-"^72)
     _diag_emit(log_lines, "  Start Time      : $(_diag_timestamp())")
     _diag_emit(log_lines, "  Optimizer       : $(opt_name)")
-    _diag_emit(log_lines, "  Solver Output   : $(opts.show_solver_log ? "STREAMING LIVE + LOGGED (verbosity=:verbose)" : "COMPACT (pass --show-solver-log or --all-details for live solver trace)")")
+    _diag_emit(log_lines,
+        "  Solver Output   : $(opts.show_solver_log ? "STREAMING LIVE + LOGGED (verbosity=:verbose)" : "COMPACT (pass --show-solver-log or --all-details for live solver trace)")")
 
     t0 = time()
     solve_call = () -> solve_uc(
@@ -412,11 +425,13 @@ function run_uc_example_workflow(
         verbosity = opts.show_solver_log ? :verbose : opts.verbosity,
         calibration = calibration,
         optimizer = optimizer,
-        extra_kwargs...,
+        extra_kwargs...
     )
-    result = (resolved_log !== nothing && opts.show_solver_log) ?
-        _run_with_terminal_tee(solve_call, log_lines) :
+    result = if (resolved_log !== nothing && opts.show_solver_log)
+        _run_with_terminal_tee(solve_call, log_lines)
+    else
         solve_call()
+    end
     elapsed_sec = time() - t0
     _diag_emit(log_lines, @sprintf("  Finish Time     : %s  (elapsed: %.3f s)", _diag_timestamp(), elapsed_sec))
 

@@ -28,7 +28,10 @@ end
     @test coeffs.refcost[1] ≈ 0.1 * 10.0^2 + 10.0 * 10.0 + 2.0
 
     config = (is_CoalPrice = 1, is_LoadsCuttingCoefficient = 100_000.0, is_WindsCuttingCoefficient = 100_000.0)
-    clustered_cost = clustered_pcm_economic_cost(config, coeffs, [2.0], [1.0], [0.0], reshape([10.0, 0.0, 0.0], 1, 1, 3), [5.0], [3.0], [0.0], [0.0])
-    physical_cost = physical_pcm_economic_cost(config, units, reshape([1.0, 1.0], 2, 1), reshape([1.0, 0.0], 2, 1), zeros(2, 1), reshape([15.0, 15.0], 2, 1), reshape([2.5, 2.5], 2, 1), reshape([1.5, 1.5], 2, 1), [0.0], [0.0])
+    clustered_cost = clustered_pcm_economic_cost(
+        config, coeffs, [2.0], [1.0], [0.0], reshape([10.0, 0.0, 0.0], 1, 1, 3), [5.0], [3.0], [0.0], [0.0])
+    physical_cost = physical_pcm_economic_cost(
+        config, units, reshape([1.0, 1.0], 2, 1), reshape([1.0, 0.0], 2, 1), zeros(2, 1),
+        reshape([15.0, 15.0], 2, 1), reshape([2.5, 2.5], 2, 1), reshape([1.5, 1.5], 2, 1), [0.0], [0.0])
     @test clustered_cost[1, 1:5] ≈ physical_cost[1, 1:5]
 end

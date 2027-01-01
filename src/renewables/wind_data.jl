@@ -20,11 +20,12 @@ mutable struct WindUnits
     area::Vector{Int}
 
     function WindUnits(
-        index, locatebus, p_max, scenarios_prob, scenarios_nums, scenarios_curve,
-        Fcmode, Kw, Rw, Mw, Dw, Tw;
-        area = ones(Int, length(index)),
+            index, locatebus, p_max, scenarios_prob, scenarios_nums, scenarios_curve,
+            Fcmode, Kw, Rw, Mw, Dw, Tw;
+            area = ones(Int, length(index))
     )
-        return new(index, locatebus, p_max, scenarios_prob, scenarios_nums, scenarios_curve, Fcmode, Kw, Rw, Mw, Dw, Tw, Int.(area))
+        return new(index, locatebus, p_max, scenarios_prob, scenarios_nums,
+            scenarios_curve, Fcmode, Kw, Rw, Mw, Dw, Tw, Int.(area))
     end
 end
 

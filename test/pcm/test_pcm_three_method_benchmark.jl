@@ -5,7 +5,8 @@ include("../../tools/pcm/benchmark/suite_runner.jl")
 using .PCMThreeMethodBenchmark
 
 @testset "three-method PCM benchmark aggregation" begin
-    @test parse_list(" standard, clustered_pcm , adaptive_overlap ") == ["standard", "clustered_pcm", "adaptive_overlap"]
+    @test parse_list(" standard, clustered_pcm , adaptive_overlap ") ==
+          ["standard", "clustered_pcm", "adaptive_overlap"]
     @test method_equivalent_units("standard", 108, 31) == 108
     @test method_equivalent_units("clustered_pcm", 108, 31) == 31
     @test cost_delta_pct(100.0, 110.0) ≈ 10.0
@@ -27,7 +28,8 @@ using .PCMThreeMethodBenchmark
           "pcm_com0_loadnormal_h72_20260811_150000"
     @test benchmark_output_root("repo", ["integrated_uc"], ["baseline"]; timestamp = "20260811_150000") ==
           abspath(joinpath("repo", "output", "test_res", "pcm_com0_loadnormal_h72_20260811_150000"))
-    @test benchmark_output_root("repo", ["integrated_uc", "standard", "clustered_pcm", "adaptive_overlap", "clustered_adaptive_overlap"],
+    @test benchmark_output_root(
+        "repo", ["integrated_uc", "standard", "clustered_pcm", "adaptive_overlap", "clustered_adaptive_overlap"],
         ["baseline"]; timestamp = "20260811_150000") ==
           abspath(joinpath("repo", "output", "pcm_com4_loadnormal_h72_20260811_150000"))
     @test_throws ArgumentError benchmark_batch_name(["standard"], ["baseline", "smooth"])
@@ -56,7 +58,8 @@ using .PCMThreeMethodBenchmark
     summary = aggregate_metrics(raw)
     @test nrow(summary) == 3
     @test only(summary[(summary.profile .== "smooth") .& (summary.method .== "standard"), :median_wall_time_sec]) ≈ 11.0
-    @test only(summary[(summary.profile .== "smooth") .& (summary.method .== "clustered_pcm"), :median_total_cost]) ≈ 110.0
+    @test only(summary[(summary.profile .== "smooth") .& (summary.method .== "clustered_pcm"), :median_total_cost]) ≈
+          110.0
 
     comparison = add_relative_metrics(summary)
     clustered = only(comparison[(comparison.profile .== "smooth") .& (comparison.method .== "clustered_pcm"), :])

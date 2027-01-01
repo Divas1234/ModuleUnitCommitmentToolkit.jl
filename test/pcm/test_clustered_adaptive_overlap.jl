@@ -20,7 +20,7 @@ using CSV
         ) do
             # Test that main.jl executes without error
             @test isfile(main_script)
-            
+
             output_dir = joinpath(project_root, "output", "details_schedule_results", "clustered_adaptive_pcm_simulation_results")
             # Clear pre-existing output to verify fresh generation
             rm(output_dir; force = true, recursive = true)

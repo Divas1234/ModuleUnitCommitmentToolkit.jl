@@ -39,7 +39,7 @@ function validate_data_center_configuration(data_centers, time_count::Int, data_
     end
     required_peak = vec(maximum(estimated_power; dims = 2))
     if any(data_centers.p_max .< required_peak)
-        @warn "Some data center p_max values are below the nominal workload peak" p_max = data_centers.p_max required_peak = required_peak
+        @warn "Some data center p_max values are below the nominal workload peak" p_max=data_centers.p_max required_peak=required_peak
     end
     return workload
 end
@@ -47,7 +47,6 @@ end
 function data_center_time_blocks(time_count::Int; block_count::Int = 6)
     block_count = min(block_count, time_count)
     block_size = Int(ceil(time_count / block_count))
-    return [
-        (first = (i - 1) * block_size + 1, last = min(i * block_size, time_count)) for i in 1:block_count if (i - 1) * block_size + 1 <= time_count
-    ]
+    return [(first = (i - 1) * block_size + 1, last = min(i * block_size, time_count))
+            for i in 1:block_count if (i - 1) * block_size + 1 <= time_count]
 end

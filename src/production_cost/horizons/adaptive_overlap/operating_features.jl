@@ -24,7 +24,7 @@ function classify_generator_speed(units::unit; slow_threshold::Float64 = 4.0)
     fast_unit_indices = Int64[]
     max_slow_dwell = 0.0
 
-    for i ∈ 1:NG
+    for i in 1:NG
         max_dwell = max(units.min_shutup_time[i], units.min_shutdown_time[i])
         if max_dwell >= slow_threshold
             push!(slow_unit_indices, i)
@@ -77,7 +77,8 @@ Both net-load ramp rate variations (|P_net(s, t+1) - P_net(s, t)|) and multi-sce
   - `is_ramp_event::Bool`: Whether a strong net-load ramp/uncertainty event is detected in the lookahead horizon
   - `T_ramp_overlap::Int64`: Required overlap window length to envelop the net-load event
 """
-function detect_ramp_events_and_overlap(loads::load, winds::wind, start_time::Int64, exec_NT::Int64, max_lookahead::Int64,
+function detect_ramp_events_and_overlap(
+        loads::load, winds::wind, start_time::Int64, exec_NT::Int64, max_lookahead::Int64,
         ramp_threshold_ratio::Float64 = 2.0, uncertainty_threshold_ratio::Float64 = 1.50)
     total_time_avail = min(size(loads.load_curve, 2), size(winds.scenarios_curve, 2))
     end_horizon = min(total_time_avail, start_time + exec_NT + max_lookahead - 1)
@@ -96,7 +97,7 @@ function detect_ramp_events_and_overlap(loads::load, winds::wind, start_time::In
 
     # Calculate multi-scenario Net Load: P_net(s, t) = P_load(t) - P_wind(s, t)
     net_load_matrix = zeros(NS, horizon_len)
-    for s ∈ 1:NS
+    for s in 1:NS
         net_load_matrix[s, :] = total_load .- (total_wind_cap .* winds.scenarios_curve[s, start_time:end_horizon])
     end
 
@@ -107,9 +108,9 @@ function detect_ramp_events_and_overlap(loads::load, winds::wind, start_time::In
     earliest_ramp_idx = nothing
     strongest_ramp_ratio = 0.0
 
-    for s ∈ 1:NS
+    for s in 1:NS
         # Ramping rates for this specific scenario
-        scen_ramps = [abs(net_load_matrix[s, t + 1] - net_load_matrix[s, t]) for t ∈ 1:(horizon_len - 1)]
+        scen_ramps = [abs(net_load_matrix[s, t + 1] - net_load_matrix[s, t]) for t in 1:(horizon_len - 1)]
         # Use a robust background-ramp estimate. A mean over a profile with many
         # extreme events rises with the events themselves and can suppress the
         # detector. The absolute 90% net-load floor deliberately identifies
@@ -135,7 +136,7 @@ function detect_ramp_events_and_overlap(loads::load, winds::wind, start_time::In
     end
 
     # 2. Multi-scenario Net Load Uncertainty (standard deviation across scenarios)
-    net_load_std = [std(net_load_matrix[:, t]) for t ∈ 1:horizon_len]
+    net_load_std = [std(net_load_matrix[:, t]) for t in 1:horizon_len]
     mean_std = mean(net_load_std)
     std_threshold = uncertainty_threshold_ratio * mean_std
     lookahead_stds = net_load_std[lookahead_start_idx:end]
@@ -172,7 +173,8 @@ function detect_ramp_events_and_overlap(loads::load, winds::wind, start_time::In
         end
         return true, T_ramp_overlap
     else
-        adaptive_overlap_verbose() && println("[AdaptiveOverlap][RampCriterion] start=$(start_time) no ramp/uncertainty event in lookahead; T_ramp=0")
+        adaptive_overlap_verbose() &&
+            println("[AdaptiveOverlap][RampCriterion] start=$(start_time) no ramp/uncertainty event in lookahead; T_ramp=0")
         return false, 0
     end
 end

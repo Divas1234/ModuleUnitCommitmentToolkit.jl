@@ -27,19 +27,19 @@ Julia multiple dispatch on `(formulation, policy)` (基于多重派发执行正�
 A `NamedTuple` containing `:status`, `:total_cost`, `:runtime_seconds`, and method-specific diagnostics.
 """
 function run_pcm(
-    formulation::AbstractPCMFormulation,
-    policy::FixedHorizonPolicy;
-    cfg::PCMConfig = PCMConfig(),
-    label::String = "",
+        formulation::AbstractPCMFormulation,
+        policy::FixedHorizonPolicy;
+        cfg::PCMConfig = PCMConfig(),
+        label::String = ""
 )
     return execute_fixed_horizon_pcm(formulation, policy; cfg = cfg, label = label)
 end
 
 function run_pcm(
-    formulation::AbstractPCMFormulation,
-    policy::AdaptiveOverlapPolicy;
-    cfg::PCMConfig = PCMConfig(),
-    label::String = "",
+        formulation::AbstractPCMFormulation,
+        policy::AdaptiveOverlapPolicy;
+        cfg::PCMConfig = PCMConfig(),
+        label::String = ""
 )
     return execute_adaptive_overlap_pcm(formulation, policy; cfg = cfg, label = label)
 end

@@ -1,6 +1,7 @@
 function choose_initial_ccg_scenarios(data, initial_count::Int64)
     initial_count > 0 || throw(ArgumentError("initial_count must be positive; got $initial_count"))
-    initial_count <= data.NS || throw(ArgumentError("initial_count ($initial_count) cannot exceed scenario count ($(data.NS))"))
+    initial_count <= data.NS ||
+        throw(ArgumentError("initial_count ($initial_count) cannot exceed scenario count ($(data.NS))"))
 
     policy = lowercase(strip(get(ENV, "CCG_INITIAL_POLICY", "netload")))
     if policy == "first"
@@ -9,13 +10,11 @@ function choose_initial_ccg_scenarios(data, initial_count::Int64)
 
     wind_capacity = sum(data.winds.p_max)
     load_by_time = vec(sum(data.loads.load_curve; dims = 1))
-    scores = [
-        (
-            maximum(load_by_time .- data.winds.scenarios_curve[s, :] .* wind_capacity) +
-            0.05 * sum(load_by_time .- data.winds.scenarios_curve[s, :] .* wind_capacity),
-            s,
-        ) for s in 1:data.NS
-    ]
+    scores = [(
+                  maximum(load_by_time .- data.winds.scenarios_curve[s, :] .* wind_capacity) +
+                  0.05 * sum(load_by_time .- data.winds.scenarios_curve[s, :] .* wind_capacity),
+                  s
+              ) for s in 1:data.NS]
     sort!(scores; by = item -> item[1], rev = true)
     selected = [s for (_, s) in first(scores, initial_count)]
     sort!(selected)
@@ -23,18 +22,21 @@ function choose_initial_ccg_scenarios(data, initial_count::Int64)
 end
 
 function choose_ccg_scenarios_to_add(
-    evaluation,
-    inactive_scenarios::Vector{Int64},
-    scenarios_per_iteration::Int64,
-    worst_probability::Vector{Float64},
+        evaluation,
+        inactive_scenarios::Vector{Int64},
+        scenarios_per_iteration::Int64,
+        worst_probability::Vector{Float64}
 )
-    scenarios_per_iteration > 0 || throw(ArgumentError("scenarios_per_iteration must be positive; got $scenarios_per_iteration"))
+    scenarios_per_iteration > 0 ||
+        throw(ArgumentError("scenarios_per_iteration must be positive; got $scenarios_per_iteration"))
     isempty(inactive_scenarios) && return Int64[]
     all(1 .<= inactive_scenarios .<= length(worst_probability)) ||
         throw(ArgumentError("inactive_scenarios must be valid indices for worst_probability"))
-    all(haskey(evaluation, s) for s in inactive_scenarios) || throw(ArgumentError("evaluation is missing one or more inactive scenarios"))
+    all(haskey(evaluation, s) for s in inactive_scenarios) ||
+        throw(ArgumentError("evaluation is missing one or more inactive scenarios"))
 
-    candidates = [(!get(evaluation[s], :is_feasible, true), worst_probability[s], evaluation[s].recourse_cost, s) for s in inactive_scenarios]
+    candidates = [(!get(evaluation[s], :is_feasible, true), worst_probability[s], evaluation[s].recourse_cost, s)
+                  for s in inactive_scenarios]
     sort!(candidates; by = item -> (item[1], item[2], item[3]), rev = true)
     return [s for (_, _, _, s) in first(candidates, min(scenarios_per_iteration, length(candidates)))]
 end
@@ -53,6 +55,6 @@ function build_ccg_subset_wind(winds::wind, selected_scenarios::Vector{Int64}, s
         winds.Rw,
         winds.Mw,
         winds.Dw,
-        winds.Tw,
+        winds.Tw
     )
 end

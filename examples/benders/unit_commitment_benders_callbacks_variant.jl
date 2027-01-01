@@ -42,14 +42,12 @@ function subproblem_callback(cb_data)
         sub_obj = objective_value(sub)
 
         # Construct optimality cut
-        cut = @expression(
-            sub,
+        cut = @expression(sub,
             sum(π[t] * demand[t] for t in 1:num_periods) +
             sum(μ_min[i, t] * p_min[i] * u[i, t] for i in 1:num_units, t in 1:num_periods) +
             sum(μ_max[i, t] * (-p_max[i] * u[i, t]) for i in 1:num_units, t in 1:num_periods) +
             sum(ρ_up[i, t] * (p[i, t] - p[i, t - 1]) for i in 1:num_units, t in 2:num_periods) +
-            sum(ρ_down[i, t] * (p[i, t - 1] - p[i, t]) for i in 1:num_units, t in 2:num_periods)
-        )
+            sum(ρ_down[i, t] * (p[i, t - 1] - p[i, t]) for i in 1:num_units, t in 2:num_periods))
         add_lazy_constraint(cb_data, η >= cut)
     else
         # Feasibility subproblem
@@ -59,7 +57,8 @@ function subproblem_callback(cb_data)
         @variable(feas_sub, s_pos[1:num_periods] >= 0)
         @variable(feas_sub, s_neg[1:num_periods] >= 0)
         @objective(feas_sub, Min, sum(s_pos[t] + s_neg[t] for t in 1:num_periods))
-        @constraint(feas_sub, demand_con[t = 1:num_periods], sum(p[i, t] for i in 1:num_units) + s_pos[t] - s_neg[t] == demand[t])
+        @constraint(feas_sub, demand_con[t = 1:num_periods],
+            sum(p[i, t] for i in 1:num_units) + s_pos[t] - s_neg[t] == demand[t])
         @constraint(feas_sub, gen_min[i = 1:num_units, t = 1:num_periods], p[i, t] >= p_min[i] * u_val[i, t])
         @constraint(feas_sub, gen_max[i = 1:num_units, t = 1:num_periods], p[i, t] <= p_max[i] * u_val[i, t])
         @constraint(feas_sub, ramp_up[i = 1:num_units, t = 2:num_periods], p[i, t] - p[i, t - 1] <= ramp_rate[i])
@@ -74,14 +73,12 @@ function subproblem_callback(cb_data)
             ρ_down = dual.(feas_sub[:ramp_down])
 
             # Construct feasibility cut
-            cut = @expression(
-                feas_sub,
+            cut = @expression(feas_sub,
                 sum(π[t] * demand[t] for t in 1:num_periods) +
                 sum(μ_min[i, t] * p_min[i] * u[i, t] for i in 1:num_units, t in 1:num_periods) +
                 sum(μ_max[i, t] * (-p_max[i] * u[i, t]) for i in 1:num_units, t in 1:num_periods) +
                 sum(ρ_up[i, t] * (p[i, t] - p[i, t - 1]) for i in 1:num_units, t in 2:num_periods) +
-                sum(ρ_down[i, t] * (p[i, t - 1] - p[i, t]) for i in 1:num_units, t in 2:num_periods)
-            )
+                sum(ρ_down[i, t] * (p[i, t - 1] - p[i, t]) for i in 1:num_units, t in 2:num_periods))
             add_lazy_constraint(cb_data, cut <= 0)
         else
             error("Feasibility subproblem failed")

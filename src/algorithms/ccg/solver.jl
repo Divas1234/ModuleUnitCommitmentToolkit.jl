@@ -28,19 +28,19 @@ via Column-and-Constraint Generation (列与约束生成 C&CG / 分布鲁棒求�
    with `LB <= UB + tol`, or when all scenarios are internalized.
 """
 function solve_ccg_unit_commitment(;
-    input::Union{Symbol, AbstractString} = :excel,
-    scenario_limit::Int64 = 20,
-    use_powersystems::Union{Nothing, Bool} = nothing,
-    sys = nothing,
-    case_name = nothing,
-    case_category = MatpowerTestSystems,
-    case_dir::String = "",
-    data_center_buses::Vector{Int} = Int[],
-    data_center_pmax::Vector{Float64} = Float64[],
-    frequency_parameters = nothing,
-    data_centers = NamedTuple[],
-    horizon::Int64 = 24,
-    data_file::Union{Nothing, AbstractString} = nothing,
+        input::Union{Symbol, AbstractString} = :excel,
+        scenario_limit::Int64 = 20,
+        use_powersystems::Union{Nothing, Bool} = nothing,
+        sys = nothing,
+        case_name = nothing,
+        case_category = MatpowerTestSystems,
+        case_dir::String = "",
+        data_center_buses::Vector{Int} = Int[],
+        data_center_pmax::Vector{Float64} = Float64[],
+        frequency_parameters = nothing,
+        data_centers = NamedTuple[],
+        horizon::Int64 = 24,
+        data_file::Union{Nothing, AbstractString} = nothing
 )
     data = load_ccg_data(
         scenario_limit;
@@ -55,7 +55,7 @@ function solve_ccg_unit_commitment(;
         frequency_parameters = frequency_parameters,
         data_centers = data_centers,
         horizon = horizon,
-        data_file = data_file,
+        data_file = data_file
     )
     initial_count = clamp(parse(Int64, get(ENV, "CCG_INITIAL_SCENARIOS", string(min(3, data.NS)))), 1, data.NS)
     scenarios_per_iteration = max(1, parse(Int64, get(ENV, "CCG_SCENARIOS_PER_ITERATION", "2")))
@@ -91,24 +91,37 @@ function solve_ccg_unit_commitment(;
         best_lower_bound = max(best_lower_bound, current_lower_bound)
         if all_recourse_feasible
             recourse_costs = [evaluation[s].recourse_cost for s in 1:data.NS]
-            worst_recourse_cost, worst_probability = worst_case_expected_value(
-                recourse_costs,
-                data.dro.nominal_probability,
-                data.dro.enabled ? data.dro.radius : 0.0,
-                data.dro.distance_matrix,
-            )
-            current_upper_bound = first_stage.cost + worst_recourse_cost
-            if current_upper_bound < best_upper_bound
-                best_upper_bound = current_upper_bound
-                best_model = master_model
-                best_evaluation = evaluation
-                best_active_scenarios = copy(selected)
+            worst_case_certified = true
+            worst_recourse_cost, worst_probability = try
+                worst_case_expected_value(
+                    recourse_costs,
+                    data.dro.nominal_probability,
+                    data.dro.enabled ? data.dro.radius : 0.0,
+                    data.dro.distance_matrix
+                )
+            catch err
+                @warn "CCG separation could not certify the worst-case distribution; upper bound is not updated this iteration" exception = (err, catch_backtrace())
+                worst_case_certified = false
+                (NaN, copy(data.dro.nominal_probability))
+            end
+            if worst_case_certified
+                current_upper_bound = first_stage.cost + worst_recourse_cost
+                if current_upper_bound < best_upper_bound
+                    best_upper_bound = current_upper_bound
+                    best_model = master_model
+                    best_evaluation = evaluation
+                    best_active_scenarios = copy(selected)
+                end
             end
         else
             worst_probability = copy(data.dro.nominal_probability)
         end
 
-        gap = isfinite(best_upper_bound) ? abs(best_upper_bound - best_lower_bound) / (abs(best_upper_bound) + numerical_tolerance) : Inf
+        gap = if isfinite(best_upper_bound)
+            abs(best_upper_bound - best_lower_bound) / (abs(best_upper_bound) + numerical_tolerance)
+        else
+            Inf
+        end
         inactive_scenarios = setdiff(collect(1:data.NS), selected)
         scenarios_to_add = choose_ccg_scenarios_to_add(evaluation, inactive_scenarios, scenarios_per_iteration, worst_probability)
         push!(
@@ -120,13 +133,15 @@ function solve_ccg_unit_commitment(;
                 upper_bound = best_upper_bound,
                 gap = gap,
                 added_scenarios = copy(scenarios_to_add),
-                memory_mb = process_memory_mb(),
-            ),
+                memory_mb = process_memory_mb()
+            )
         )
         print_ccg_iteration(iteration, length(selected), best_lower_bound, best_upper_bound, gap, scenarios_to_add)
 
-        bounds_consistent = isfinite(best_upper_bound) && best_lower_bound <= best_upper_bound + 1e-4 * (abs(best_upper_bound) + 1.0)
-        if all_recourse_feasible && ((bounds_consistent && gap <= gap_tolerance) || isempty(scenarios_to_add))
+        bounds_consistent = isfinite(best_upper_bound) &&
+                            best_lower_bound <= best_upper_bound + 1e-4 * (abs(best_upper_bound) + 1.0)
+        if all_recourse_feasible && isfinite(best_upper_bound) &&
+           ((bounds_consistent && gap <= gap_tolerance) || isempty(scenarios_to_add))
             exported_active_scenarios = isempty(best_active_scenarios) ? selected : best_active_scenarios
             cost_summary = export_ccg_schedule_results(best_model, data, exported_active_scenarios)
             println("\n====================================================")
@@ -146,8 +161,13 @@ function solve_ccg_unit_commitment(;
                 upper_bound = best_upper_bound,
                 lower_bound = best_lower_bound,
                 gap = gap,
-                cost_summary = cost_summary,
+                cost_summary = cost_summary
             )
+        end
+
+        if all_recourse_feasible && isempty(scenarios_to_add) && !isfinite(best_upper_bound)
+            println("All scenarios are internalized but the DRO upper bound could not be certified; stopping.")
+            break
         end
 
         append!(selected, scenarios_to_add)
@@ -159,7 +179,8 @@ function solve_ccg_unit_commitment(;
     println("FINAL ACTIVE SCENARIOS: ", selected)
     println("FINAL UPPER BOUND:      ", best_upper_bound)
     println("FINAL LOWER BOUND:      ", best_lower_bound)
-    println("FINAL GAP:              ", abs(best_upper_bound - best_lower_bound) / (abs(best_upper_bound) + numerical_tolerance))
+    println("FINAL GAP:              ", abs(best_upper_bound - best_lower_bound) /
+                                        (abs(best_upper_bound) + numerical_tolerance))
     println("====================================================")
     exported_active_scenarios = isempty(best_active_scenarios) ? selected : best_active_scenarios
     cost_summary = export_ccg_schedule_results(best_model, data, exported_active_scenarios)
@@ -173,7 +194,7 @@ function solve_ccg_unit_commitment(;
         upper_bound = best_upper_bound,
         lower_bound = best_lower_bound,
         gap = abs(best_upper_bound - best_lower_bound) / (abs(best_upper_bound) + numerical_tolerance),
-        cost_summary = cost_summary,
+        cost_summary = cost_summary
     )
 end
 
@@ -191,7 +212,7 @@ function export_ccg_schedule_results(model, data, active_scenarios::Vector{Int64
         winds = active_winds,
         NS = length(active_scenarios),
         scenarios_prob = active_prob,
-        file_prefix = uc_schedule_file_prefix("ccg", data.NS),
+        file_prefix = uc_schedule_file_prefix("ccg", data.NS)
     )
 end
 
@@ -212,19 +233,19 @@ function ccg_optimizer_threads(env_name::String, default_value::Int64)
 end
 
 function load_ccg_data(
-    scenario_limit::Int64;
-    input::Union{Symbol, AbstractString} = :excel,
-    use_powersystems::Union{Nothing, Bool} = nothing,
-    sys = nothing,
-    case_name = nothing,
-    case_category = MatpowerTestSystems,
-    case_dir::String = "",
-    data_center_buses::Vector{Int} = Int[],
-    data_center_pmax::Vector{Float64} = Float64[],
-    frequency_parameters = nothing,
-    data_centers = NamedTuple[],
-    horizon::Int64 = 24,
-    data_file::Union{Nothing, AbstractString} = nothing,
+        scenario_limit::Int64;
+        input::Union{Symbol, AbstractString} = :excel,
+        use_powersystems::Union{Nothing, Bool} = nothing,
+        sys = nothing,
+        case_name = nothing,
+        case_category = MatpowerTestSystems,
+        case_dir::String = "",
+        data_center_buses::Vector{Int} = Int[],
+        data_center_pmax::Vector{Float64} = Float64[],
+        frequency_parameters = nothing,
+        data_centers = NamedTuple[],
+        horizon::Int64 = 24,
+        data_file::Union{Nothing, AbstractString} = nothing
 )
     # CCG reuses the same data ingestion pipeline as Benders so that topology,
     # model flags, wind scenarios, and boundary diagnostics stay identical across
@@ -242,7 +263,7 @@ function load_ccg_data(
         frequency_parameters = frequency_parameters,
         data_centers = data_centers,
         horizon = horizon,
-        data_file = data_file,
+        data_file = data_file
     )
     maybe_print_boundarycondition(
         data.NB,
@@ -256,7 +277,7 @@ function load_ccg_data(
         data.winds,
         data.psses,
         data.config_param,
-        data_centers = data.data_centers,
+        data_centers = data.data_centers
     )
     return (
         config_param = data.config_param,
@@ -276,7 +297,7 @@ function load_ccg_data(
         NW = data.NW,
         NS = data.NS,
         full_scenario_probability = data.full_scenario_probability,
-        dro = build_renewable_dro_model(data.winds),
+        dro = build_renewable_dro_model(data.winds)
     )
 end
 
@@ -295,7 +316,7 @@ function solve_ccg_master(data, selected_scenarios::Vector{Int64})
         dro_radius = data.dro.enabled ? data.dro.radius : 0.0,
         dro_distance_matrix = data.dro.distance_matrix,
         use_dro_objective = data.dro.enabled,
-        selected_scenarios = selected_scenarios,
+        selected_scenarios = selected_scenarios
     )
     optimize!(model)
     uc_require_feasible_solution!(model; context = "CCG master")
@@ -303,15 +324,15 @@ function solve_ccg_master(data, selected_scenarios::Vector{Int64})
 end
 
 function build_ccg_extensive_model(
-    data,
-    winds_subset::wind,
-    NS_active::Int64,
-    scenarios_prob::Float64;
-    nominal_probability::Vector{Float64} = fill(1.0 / NS_active, NS_active),
-    dro_radius::Float64 = 0.0,
-    dro_distance_matrix::Matrix{Float64} = zeros(Float64, NS_active, NS_active),
-    use_dro_objective::Bool = false,
-    selected_scenarios::Union{Nothing, Vector{Int64}} = nothing,
+        data,
+        winds_subset::wind,
+        NS_active::Int64,
+        scenarios_prob::Float64;
+        nominal_probability::Vector{Float64} = fill(1.0 / NS_active, NS_active),
+        dro_radius::Float64 = 0.0,
+        dro_distance_matrix::Matrix{Float64} = zeros(Float64, NS_active, NS_active),
+        use_dro_objective::Bool = false,
+        selected_scenarios::Union{Nothing, Vector{Int64}} = nothing
 )
     # This model is intentionally assembled from the same constraint builders used
     # by Benders. Keeping the algebra shared makes Benders-vs-CCG comparisons about
@@ -322,26 +343,36 @@ function build_ccg_extensive_model(
     contingency_size = define_contingency_size(data.units, data.NG)
 
     opts = current_solver_options()
-    master_mip_gap = (opts !== nothing && opts.mip_gap !== nothing) ? opts.mip_gap : parse(Float64, get(ENV, "CCG_MASTER_MIP_GAP", "1e-4"))
-    master_threads = (opts !== nothing && opts.threads !== nothing) ? opts.threads : ccg_optimizer_threads("CCG_MASTER_THREADS", 0)
+    master_mip_gap = if (opts !== nothing && opts.mip_gap !== nothing)
+        opts.mip_gap
+    else
+        parse(Float64, get(ENV, "CCG_MASTER_MIP_GAP", "1e-4"))
+    end
+    master_threads = if (opts !== nothing && opts.threads !== nothing)
+        opts.threads
+    else
+        ccg_optimizer_threads("CCG_MASTER_THREADS", 0)
+    end
     model = build_uc_model(;
         options = opts,
         silent = true,
         attributes = (
             "MIPGap" => master_mip_gap,
             "NumericFocus" => parse(Int64, get(ENV, "CCG_NUMERIC_FOCUS", "1")),
-            "Threads" => master_threads,
-        ),
+            "Threads" => master_threads
+        )
     )
 
-    define_decision_variables!(model, data.NT, data.NG, data.ND, data.NC, data.ND2, NS_active, data.NW, data.config_param)
+    define_decision_variables!(
+        model, data.NT, data.NG, data.ND, data.NC, data.ND2, NS_active, data.NW, data.config_param)
     if use_dro_objective
         set_dro_ccg_master_objective!(
             model, data, NS_active, nominal_probability, dro_radius, dro_distance_matrix;
-            selected_scenarios = selected_scenarios,
+            selected_scenarios = selected_scenarios
         )
     else
-        set_objective!(model, data.NT, data.NG, data.ND, data.NW, NS_active, data.units, data.config_param, scenarios_prob, refcost, eachslope)
+        set_objective!(model, data.NT, data.NG, data.ND, data.NW, NS_active, data.units,
+            data.config_param, scenarios_prob, refcost, eachslope)
     end
     apply_scuc_constraints!(
         model,
@@ -363,7 +394,7 @@ function build_ccg_extensive_model(
         data.config_param,
         onoffinit,
         gsdf,
-        contingency_size,
+        contingency_size
     )
     return model
 end
@@ -406,7 +437,8 @@ function solve_ccg_single_scenario_recourse(data, first_stage, scenario_id::Int6
         return (is_feasible = false, recourse_cost = Inf, objective_bound = Inf, status = status)
     end
     uc_require_feasible_solution!(model; context = "CCG recourse (scenario $(scenario_id))")
-    return (is_feasible = true, recourse_cost = objective_value(model), objective_bound = objective_bound(model), status = status)
+    return (is_feasible = true, recourse_cost = objective_value(model),
+        objective_bound = objective_bound(model), status = status)
 end
 
 function build_ccg_recourse_model(data, scenario_winds::wind, scenarios_prob::Float64)
@@ -415,19 +447,28 @@ function build_ccg_recourse_model(data, scenario_winds::wind, scenarios_prob::Fl
     contingency_size = define_contingency_size(data.units, data.NG)
 
     opts = current_solver_options()
-    recourse_mip_gap = (opts !== nothing && opts.mip_gap !== nothing) ? opts.mip_gap : parse(Float64, get(ENV, "CCG_RECOURSE_MIP_GAP", "1e-4"))
-    recourse_threads = (opts !== nothing && opts.threads !== nothing) ? opts.threads : ccg_optimizer_threads("CCG_RECOURSE_THREADS", ccg_parallel_recourse_enabled() ? 1 : 0)
+    recourse_mip_gap = if (opts !== nothing && opts.mip_gap !== nothing)
+        opts.mip_gap
+    else
+        parse(Float64, get(ENV, "CCG_RECOURSE_MIP_GAP", "1e-4"))
+    end
+    recourse_threads = if (opts !== nothing && opts.threads !== nothing)
+        opts.threads
+    else
+        ccg_optimizer_threads("CCG_RECOURSE_THREADS", ccg_parallel_recourse_enabled() ? 1 : 0)
+    end
     model = build_uc_model(;
         options = opts,
         silent = true,
         attributes = (
             "MIPGap" => recourse_mip_gap,
             "NumericFocus" => parse(Int64, get(ENV, "CCG_NUMERIC_FOCUS", "1")),
-            "Threads" => recourse_threads,
-        ),
+            "Threads" => recourse_threads
+        )
     )
 
-    define_decision_variables!(model, data.NT, data.NG, data.ND, data.NC, data.ND2, Int64(1), data.NW, data.config_param)
+    define_decision_variables!(
+        model, data.NT, data.NG, data.ND, data.NC, data.ND2, Int64(1), data.NW, data.config_param)
     set_ccg_recourse_objective!(model, data, Int64(1), scenarios_prob)
     apply_scuc_constraints!(
         model,
@@ -451,7 +492,7 @@ function build_ccg_recourse_model(data, scenario_winds::wind, scenarios_prob::Fl
         gsdf,
         contingency_size;
         include_unit_operation = false,
-        winds_for_freq = scenario_winds,
+        winds_for_freq = scenario_winds
     )
     return model
 end
@@ -471,19 +512,20 @@ function set_ccg_recourse_objective!(model::Model, data, NS::Int64, scenarios_pr
     delta_pd = model[:Δpd]
     delta_pw = model[:Δpw]
 
-    @objective(
-        model,
+    @objective(model,
         Min,
         scenarios_prob *
         c0 *
         (
-            sum(sum(sum(sum(pgk[i + (s - 1) * data.NG, t, :] .* eachslope[:, i] for t in 1:data.NT)) for s in 1:NS) for i in 1:data.NG) +
+            sum(sum(sum(sum(pgk[i + (s - 1) * data.NG, t, :] .* eachslope[:, i] for t in 1:data.NT)) for s in 1:NS)
+            for i in 1:data.NG) +
             sum(sum(sum(x[:, t] .* refcost[:, 1] for t in 1:data.NT)) for s in 1:NS) +
             sum(
                 sum(
                     sum(
-                        reserve_cost_positive * sr_pos[i + (s - 1) * data.NG, t] + reserve_cost_negative * sr_neg[i + (s - 1) * data.NG, t] for
-                        i in 1:data.NG
+                        reserve_cost_positive * sr_pos[i + (s - 1) * data.NG, t] +
+                        reserve_cost_negative * sr_neg[i + (s - 1) * data.NG, t] for
+                    i in 1:data.NG
                     ) for t in 1:data.NT
                 ) for s in 1:NS
             )
@@ -491,8 +533,8 @@ function set_ccg_recourse_objective!(model::Model, data, NS::Int64, scenarios_pr
         scenarios_prob *
         load_curtailment_penalty *
         sum(sum(sum(delta_pd[(1 + (s - 1) * data.ND):(s * data.ND), t]) for t in 1:data.NT) for s in 1:NS) +
-        scenarios_prob * wind_curtailment_penalty * sum(sum(sum(delta_pw[(1 + (s - 1) * data.NW):(s * data.NW), t]) for t in 1:data.NT) for s in 1:NS)
-    )
+        scenarios_prob * wind_curtailment_penalty *
+        sum(sum(sum(delta_pw[(1 + (s - 1) * data.NW):(s * data.NW), t]) for t in 1:data.NT) for s in 1:NS))
     return model
 end
 
@@ -519,7 +561,7 @@ function print_ccg_iteration(iteration, active_count, lower_bound, upper_bound, 
         rpad(@sprintf("%.6g", lower_bound), 16),
         rpad(@sprintf("%.6g", upper_bound), 15),
         rpad(@sprintf("%.6g", gap), 10),
-        scenarios_to_add,
+        scenarios_to_add
     )
     return nothing
 end

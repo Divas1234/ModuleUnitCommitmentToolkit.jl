@@ -8,19 +8,19 @@ Returns a named `BendersSetup` containing all formulated JuMP models, internal d
 structures, and topological scenario dimensions.
 """
 function build_benders_setup(;
-    input::Union{Symbol, AbstractString} = :excel,
-    scenario_limit::Int64 = 50,
-    use_powersystems::Union{Nothing, Bool} = nothing,
-    sys = nothing,
-    case_name = nothing,
-    case_category = MatpowerTestSystems,
-    case_dir::String = "",
-    data_center_buses::Vector{Int} = Int[],
-    data_center_pmax::Vector{Float64} = Float64[],
-    frequency_parameters = nothing,
-    data_centers = NamedTuple[],
-    horizon::Int64 = 24,
-    data_file::Union{Nothing, AbstractString} = nothing,
+        input::Union{Symbol, AbstractString} = :excel,
+        scenario_limit::Int64 = 50,
+        use_powersystems::Union{Nothing, Bool} = nothing,
+        sys = nothing,
+        case_name = nothing,
+        case_category = MatpowerTestSystems,
+        case_dir::String = "",
+        data_center_buses::Vector{Int} = Int[],
+        data_center_pmax::Vector{Float64} = Float64[],
+        frequency_parameters = nothing,
+        data_centers = NamedTuple[],
+        horizon::Int64 = 24,
+        data_file::Union{Nothing, AbstractString} = nothing
 )
     # Load system data using the unified data loader
     data = load_uc_data(;
@@ -36,7 +36,7 @@ function build_benders_setup(;
         frequency_parameters = frequency_parameters,
         data_centers = data_centers,
         horizon = horizon,
-        data_file = data_file,
+        data_file = data_file
     )
 
     config_param = data.config_param
@@ -58,13 +58,15 @@ function build_benders_setup(;
     scenarios_prob = data.full_scenario_probability
 
     # Print imported system statistics and validate core boundaries when enabled.
-    maybe_print_boundarycondition(NB, NL, NG, NT, ND, units, loads, lines, winds, psses, config_param; data_centers = data_centers)
+    maybe_print_boundarycondition(
+        NB, NL, NG, NT, ND, units, loads, lines, winds, psses, config_param; data_centers = data_centers)
 
     # Linearize generator fuel cost curves
     refcost, eachslope = linearizationfuelcurve(units, NG)
 
     # Construct the Benders Master Problem algebraically
-    scuc_masterproblem, master_model_struct = bd_masterfunction(NT, NB, NG, ND, NC, ND2, NS, NW, units, loads, winds, config_param, scenarios_prob; storages = psses)
+    scuc_masterproblem, master_model_struct = bd_masterfunction(
+        NT, NB, NG, ND, NC, ND2, NS, NW, units, loads, winds, config_param, scenarios_prob; storages = psses)
 
     # Construct the Benders Base Subproblem algebraically
     scuc_subproblem, sub_model_struct = bd_subfunction(UCProblemData(data); scenarios_prob = scenarios_prob)
@@ -96,7 +98,7 @@ function build_benders_setup(;
             data_centers,
             psses,
             scenarios_prob,
-            config_param,
+            config_param
         )
         @info "Batch subproblem dictionary successfully created with $(length(dic)) independent entries."
         dic
@@ -110,7 +112,7 @@ function build_benders_setup(;
                        config_param.consider_bess == 0 &&
                        uc_env_bool("BENDERS_ENABLE_JENSEN_CUTS", true)
         build_jensen_subproblem_groups(
-            NT, NB, NL, NG, ND, NC, ND2, NW, units, winds, loads, lines, data_centers, psses, config_param,
+            NT, NB, NL, NG, ND, NC, ND2, NW, units, winds, loads, lines, data_centers, psses, config_param
         )
     else
         nothing
@@ -139,6 +141,6 @@ function build_benders_setup(;
         Int64(ND2),
         data_centers,
         data,
-        jensen_groups,
+        jensen_groups
     )
 end

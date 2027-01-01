@@ -16,11 +16,11 @@ function _round4(x::Real)
 end
 
 function _print_df(
-    df::DataFrame;
-    title::Union{Nothing, AbstractString} = nothing,
-    allrows::Bool = true,
-    allcols::Bool = true,
-    display_cols::Int = 160,
+        df::DataFrame;
+        title::Union{Nothing, AbstractString} = nothing,
+        allrows::Bool = true,
+        allcols::Bool = true,
+        display_cols::Int = 160
 )
     if title !== nothing
         println("\n  [", title, "]")
@@ -40,7 +40,7 @@ function _print_checks(checks::Vector{Tuple{String, Bool}})
     _print_section("Consistency Checks")
     df = DataFrame(
         status = [ok ? "OK" : "FAIL" for (_, ok) in checks],
-        check = [label for (label, _) in checks],
+        check = [label for (label, _) in checks]
     )
     _print_df(df)
     if any(!ok for (_, ok) in checks)
@@ -77,10 +77,10 @@ function _print_runtime_configuration()
 
     configured_keys = Set(first.(entries))
     runtime_prefixes = ("BENCHMARK_", "MODEL_", "BENDERS_", "CCG_", "FREQUENCY_")
-    overrides = sort([
-        key for key in keys(ENV) if
-        any(startswith(key, prefix) for prefix in runtime_prefixes) && !(key in configured_keys)
-    ])
+    overrides = sort([key
+                      for key in keys(ENV)
+                      if
+                      any(startswith(key, prefix) for prefix in runtime_prefixes) && !(key in configured_keys)])
     for key in overrides
         push!(keys_col, key)
         push!(vals_col, ENV[key])
@@ -96,20 +96,20 @@ end
 boundary_env_bool(name::String, default::Bool) = uc_env_bool(name, default)
 
 function maybe_print_boundarycondition(
-    NB::Int64,
-    NL::Int64,
-    NG::Int64,
-    NT::Int64,
-    ND::Int64,
-    units::unit,
-    loads::load,
-    lines::transmissionline,
-    winds::wind,
-    storages::pss,
-    config_param::config,
-    ;
-    data_centers = nothing,
-    default_enabled::Bool = true,
+        NB::Int64,
+        NL::Int64,
+        NG::Int64,
+        NT::Int64,
+        ND::Int64,
+        units::unit,
+        loads::load,
+        lines::transmissionline,
+        winds::wind,
+        storages::pss,
+        config_param::config,
+        ;
+        data_centers = nothing,
+        default_enabled::Bool = true
 )
     if !boundary_env_bool("PRINT_BOUNDARY_CONDITION", default_enabled)
         return nothing
@@ -128,25 +128,25 @@ function maybe_print_boundarycondition(
         storages,
         config_param;
         data_centers = data_centers,
-        show_plots = show_plots,
+        show_plots = show_plots
     )
 end
 
 function boundrycondition(
-    NB::Int64,
-    NL::Int64,
-    NG::Int64,
-    NT::Int64,
-    ND::Int64,
-    units::unit,
-    loads::load,
-    lines::transmissionline,
-    winds::wind,
-    storages::pss,
-    config_param::config,
-    ;
-    data_centers = nothing,
-    show_plots::Bool = true,
+        NB::Int64,
+        NL::Int64,
+        NG::Int64,
+        NT::Int64,
+        ND::Int64,
+        units::unit,
+        loads::load,
+        lines::transmissionline,
+        winds::wind,
+        storages::pss,
+        config_param::config,
+        ;
+        data_centers = nothing,
+        show_plots::Bool = true
 )
     NS = winds.scenarios_nums
     NW = length(winds.index)
@@ -162,8 +162,10 @@ function boundrycondition(
     _check_dimension!(checks, "NT matches wind scenario columns", NT == size(winds.scenarios_curve, 2))
     _check_dimension!(checks, "generator p_max >= p_min", all(units.p_max .>= units.p_min))
     _check_dimension!(checks, "line p_max >= 0", all(lines.p_max .>= 0))
-    _check_dimension!(checks, "load curve is finite and nonnegative", all(isfinite, loads.load_curve) && all(loads.load_curve .>= 0))
-    _check_dimension!(checks, "wind scenarios are finite and nonnegative", all(isfinite, winds.scenarios_curve) && all(winds.scenarios_curve .>= 0))
+    _check_dimension!(checks, "load curve is finite and nonnegative", all(isfinite, loads.load_curve) &&
+        all(loads.load_curve .>= 0))
+    _check_dimension!(checks, "wind scenarios are finite and nonnegative",
+        all(isfinite, winds.scenarios_curve) && all(winds.scenarios_curve .>= 0))
 
     _print_section("Test System Boundary Summary")
     summary_df = DataFrame(
@@ -181,7 +183,7 @@ function boundrycondition(
             "Total generator Pmin",
             "Peak system load",
             "Total wind capacity",
-            "Wind availability min / max",
+            "Wind availability min / max"
         ],
         value = [
             string(NB),
@@ -197,8 +199,8 @@ function boundrycondition(
             @sprintf("%.4f", sum(units.p_min)),
             @sprintf("%.4f", maximum(sum(loads.load_curve; dims = 1))),
             @sprintf("%.4f", sum(winds.p_max)),
-            @sprintf("%.4f / %.4f", minimum(winds.scenarios_curve), maximum(winds.scenarios_curve)),
-        ],
+            @sprintf("%.4f / %.4f", minimum(winds.scenarios_curve), maximum(winds.scenarios_curve))
+        ]
     )
     _print_df(summary_df)
 
@@ -206,7 +208,7 @@ function boundrycondition(
     cfg_fields = collect(fieldnames(config))
     cfg_df = DataFrame(
         flag = String.(cfg_fields),
-        value = [string(getfield(config_param, f)) for f in cfg_fields],
+        value = [string(getfield(config_param, f)) for f in cfg_fields]
     )
     _print_df(cfg_df)
     _print_runtime_configuration()
@@ -225,7 +227,7 @@ function boundrycondition(
         min_dn = _round4.(units.min_down_time),
         x0 = _round4.(units.x_0),
         t0 = _round4.(units.t_0),
-        p0 = _round4.(units.p_0),
+        p0 = _round4.(units.p_0)
     )
     _print_df(thermal_op_df; title = "Capacity, Ramp & Initial Status")
 
@@ -243,7 +245,7 @@ function boundrycondition(
         K = _round4.(units.Kg),
         F = _round4.(units.Fg),
         T = _round4.(units.Tg),
-        R = _round4.(units.Rg),
+        R = _round4.(units.Rg)
     )
     _print_df(thermal_cost_df; title = "Cost & Frequency Response Parameters")
 
@@ -253,13 +255,13 @@ function boundrycondition(
         bus = collect(loads.locatebus),
         total_load = _round4.(vec(sum(loads.load_curve; dims = 2))),
         peak_load = _round4.(vec(maximum(loads.load_curve; dims = 2))),
-        min_load = _round4.(vec(minimum(loads.load_curve; dims = 2))),
+        min_load = _round4.(vec(minimum(loads.load_curve; dims = 2)))
     )
     _print_df(loads_summary_df; title = "Load Bus Summary")
 
     load_curve_df = DataFrame(
         hour = collect(1:NT),
-        system_total = _round4.(vec(sum(loads.load_curve; dims = 1))),
+        system_total = _round4.(vec(sum(loads.load_curve; dims = 1)))
     )
     for d in 1:ND
         load_curve_df[!, Symbol("load_$(loads.index[d])")] = _round4.(vec(loads.load_curve[d, :]))
@@ -273,7 +275,7 @@ function boundrycondition(
         to = collect(lines.to),
         x = _round4.(lines.x),
         p_max = _round4.(lines.p_max),
-        p_min = _round4.(lines.p_min),
+        p_min = _round4.(lines.p_min)
     )
     _print_df(lines_df)
 
@@ -281,28 +283,33 @@ function boundrycondition(
     wind_units_df = DataFrame(
         id = collect(winds.index),
         bus = collect(winds.locatebus),
-        p_max = _round4.(winds.p_max),
+        p_max = _round4.(winds.p_max)
     )
     _print_df(wind_units_df; title = "Wind Units")
 
-    prob_vec = winds.scenarios_prob isa AbstractVector ? Float64.(winds.scenarios_prob) : fill(Float64(winds.scenarios_prob), NS)
+    prob_vec = if winds.scenarios_prob isa AbstractVector
+        Float64.(winds.scenarios_prob)
+    else
+        fill(Float64(winds.scenarios_prob), NS)
+    end
     wind_scen_summary_df = DataFrame(
         scenario = collect(1:NS),
         prob = _round4.(prob_vec[1:NS]),
         min_avail = _round4.(vec(minimum(winds.scenarios_curve; dims = 2))),
         mean_avail = _round4.(vec(sum(winds.scenarios_curve; dims = 2)) ./ NT),
-        max_avail = _round4.(vec(maximum(winds.scenarios_curve; dims = 2))),
+        max_avail = _round4.(vec(maximum(winds.scenarios_curve; dims = 2)))
     )
     _print_df(wind_scen_summary_df; title = "Wind Scenarios Summary (NS=$(NS))")
 
     wind_curve_df = DataFrame(
         hour = collect(1:NT),
-        mean_avail = _round4.(vec(sum(winds.scenarios_curve; dims = 1)) ./ NS),
+        mean_avail = _round4.(vec(sum(winds.scenarios_curve; dims = 1)) ./ NS)
     )
     for s in 1:NS
         wind_curve_df[!, Symbol("s$(s)")] = _round4.(vec(winds.scenarios_curve[s, :]))
     end
-    _print_df(wind_curve_df; title = "Wind Scenario Curves by Hour ($(NS) scenarios x $(NT) hours)", allcols = (NS <= 10))
+    _print_df(wind_curve_df; title = "Wind Scenario Curves by Hour ($(NS) scenarios x $(NT) hours)", allcols = (NS <=
+                                                                                                                10))
 
     _print_section("Storage Units")
     storage_df = DataFrame(
@@ -317,7 +324,7 @@ function boundrycondition(
         gamma_dis = _round4.(storages.γ⁻),
         eta_chg = _round4.(storages.η⁺),
         eta_dis = _round4.(storages.η⁻),
-        self_dis = _round4.(storages.δₛ),
+        self_dis = _round4.(storages.δₛ)
     )
     _print_df(storage_df)
 
@@ -332,7 +339,7 @@ function boundrycondition(
             idle_p = _round4.(data_centers.idle_power),
             sv_const = _round4.(data_centers.sv_constant),
             lambda = _round4.(data_centers.λ),
-            mu = _round4.(data_centers.μ),
+            mu = _round4.(data_centers.μ)
         )
         _print_df(dc_df; title = "Data Center Sites (ND2=$(length(data_centers.index)))")
 
@@ -393,7 +400,7 @@ function plt_unicodeplot(winds = nothing, loads = nothing, flag = 0)
             title = "stochastic realization of renewable resource",
             name = "wind farms",
             xlabel = "t / h",
-            ylabel = "output / p.u.",
+            ylabel = "output / p.u."
         )
         for i in 2:NS
             lp!(plt, xdata, winds.scenarios_curve[i, :])
@@ -409,7 +416,7 @@ function plt_unicodeplot(winds = nothing, loads = nothing, flag = 0)
             title = "sequential demand curve",
             name = "loads",
             xlabel = "t / h",
-            ylabel = "output / p.u.",
+            ylabel = "output / p.u."
         )
     end
     return plt

@@ -17,7 +17,8 @@
 Update initial boundary conditions and slice time-series inputs for an adaptive window simulation.
 Boundary conditions (x_0, p_0, t_0, t_1) are extracted from time step `exec_NT` of previous results.
 """
-function update_adaptive_boundary_conditions(interval_scheduling_id::Int64, NG::Int64, exec_NT::Int64, total_NT::Int64, start_time::Int64,
+function update_adaptive_boundary_conditions(
+        interval_scheduling_id::Int64, NG::Int64, exec_NT::Int64, total_NT::Int64, start_time::Int64,
         units::unit, loads::load, winds::wind, results::Union{AbstractDict{String}, Nothing})
     mini_units = deepcopy(units)
 
@@ -55,7 +56,7 @@ const _PCM_NON_TIME_RESULT_KEYS = Set(["res_scheduled_costs", "cluster_ids", "cl
 
 function truncate_and_commit_results(results::AbstractDict{String}, exec_NT::Int64)
     committed_results = Dict{String, Any}()
-    for (k, v) ∈ results
+    for (k, v) in results
         if k in _PCM_NON_TIME_RESULT_KEYS
             committed_results[k] = v
         elseif v isa AbstractArray && ndims(v) == 2 && size(v, 2) >= exec_NT
@@ -116,7 +117,7 @@ function compute_committed_cost(
     cs = compute_uc_cost_summary(
         NS, exec_NT, NG, ND, NW,
         config_param, scenarios_prob,
-        su_cost, sd_cost, pgₖ, x₀, seq_sr⁺, seq_sr⁻, pᵨ, pᵩ, eachslope, refcost,
+        su_cost, sd_cost, pgₖ, x₀, seq_sr⁺, seq_sr⁻, pᵨ, pᵩ, eachslope, refcost
     )
     return reshape(
         Float64[
@@ -126,9 +127,9 @@ function compute_committed_cost(
             cs.variable_fuel_cost + cs.no_load_cost,
             cs.reserve_up_cost + cs.reserve_down_cost,
             cs.load_curtailment_cost,
-            cs.wind_curtailment_cost,
+            cs.wind_curtailment_cost
         ],
         1,
-        7,
+        7
     )
 end

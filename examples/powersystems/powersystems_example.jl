@@ -84,7 +84,7 @@ frequency_params = Dict(
     "Park City" => (H = 5.5, D = 0.121, K = 0.95, F = 0.35, T = 7.0, R = 0.06),
     "Alta" => (H = 3.5, D = 0.181, K = 0.98, F = 0.25, T = 9.0, R = 0.06),
     "Brighton" => (H = 5.0, D = 0.0, K = 0.0, F = 0.0, T = 0.0, R = 1.0),
-    "Sundance" => (H = 5.0, D = 0.0, K = 0.0, F = 0.0, T = 0.0, R = 1.0),
+    "Sundance" => (H = 5.0, D = 0.0, K = 0.0, F = 0.0, T = 0.0, R = 1.0)
 )
 
 # ------------------------------------------------------------------------------
@@ -101,8 +101,10 @@ frequency_params = Dict(
 # We mount data centers on Bus 3 (0.5 MW max) and Bus 4 (0.3 MW max).
 # Mount data centers on Bus 3 (0.5 MW maximum) and Bus 4 (0.3 MW maximum).
 data_centers = [
-    (bus = 3, p_max = 0.5, p_min = 0.0, idle_power = 0.0, server_energy = 0.0, lambda = 0.0, mu = 1.0, workload = fill(0.0, 24)),
-    (bus = 4, p_max = 0.3, p_min = 0.0, idle_power = 0.0, server_energy = 0.0, lambda = 0.0, mu = 1.0, workload = fill(0.0, 24)),
+    (bus = 3, p_max = 0.5, p_min = 0.0, idle_power = 0.0,
+        server_energy = 0.0, lambda = 0.0, mu = 1.0, workload = fill(0.0, 24)),
+    (bus = 4, p_max = 0.3, p_min = 0.0, idle_power = 0.0,
+        server_energy = 0.0, lambda = 0.0, mu = 1.0, workload = fill(0.0, 24))
 ]
 
 # ------------------------------------------------------------------------------
@@ -134,7 +136,7 @@ withenv("MODEL_CONSIDER_BESS" => "0", "MODEL_CONSIDER_FREQUENCY_CONTROL" => "0",
         scenario_limit = 3,
         frequency_parameters = frequency_params,
         data_centers = data_centers,
-        horizon = 24,
+        horizon = 24
     )
     val_extensive = res_extensive.upper_bound
     println("→ Extensive Form Objective: $val_extensive")
@@ -154,7 +156,7 @@ withenv("MODEL_CONSIDER_BESS" => "0", "MODEL_CONSIDER_FREQUENCY_CONTROL" => "0",
         sys = sys,
         frequency_parameters = frequency_params,
         data_centers = data_centers,
-        horizon = 24,
+        horizon = 24
     )
     scuc_masterproblem, scuc_subproblem = setup.master_model, setup.sub_model
     master_model_struct = setup.master_struct
@@ -166,7 +168,7 @@ withenv("MODEL_CONSIDER_BESS" => "0", "MODEL_CONSIDER_FREQUENCY_CONTROL" => "0",
     # 2. Execute the iterative Benders decomposition.
     res_benders = multiple_benders_decomposition_scuc(
         scuc_masterproblem, scuc_subproblem, master_model_struct, batch_sub_model_struct_dic,
-        winds, config_param, NG, NT, length(winds.index), ND, NL,
+        winds, config_param, NG, NT, length(winds.index), ND, NL
     )
     val_benders = res_benders.upper_bound
     println("→ Benders Upper Bound: $val_benders")
@@ -186,7 +188,7 @@ withenv("MODEL_CONSIDER_BESS" => "0", "MODEL_CONSIDER_FREQUENCY_CONTROL" => "0",
         sys = sys,
         frequency_parameters = frequency_params,
         data_centers = data_centers,
-        horizon = 24,
+        horizon = 24
     )
     val_ccg = res_ccg.upper_bound
     println("→ CCG Upper Bound: $val_ccg")

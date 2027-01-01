@@ -43,28 +43,29 @@ mutable struct SCUCModel_decision_variables{T <: VariableRef}
     θ::Any                      # Recourse cost approximation variable (theta)
 
     function SCUCModel_decision_variables(
-        x::Matrix{T},
-        u::Matrix{T},
-        v::Matrix{T},
-        su₀::Matrix{T},
-        sd₀::Matrix{T},
-        pg₀::Matrix{T},
-        pgₖ::Array{T, 3},
-        sr⁺::Matrix{T},
-        sr⁻::Matrix{T},
-        Δpd::Matrix{T},
-        Δpw::Matrix{T},
-        κ⁺::Matrix{T},
-        κ⁻::Matrix{T},
-        pc⁺::Matrix{T},
-        pc⁻::Matrix{T},
-        qc::Matrix{T},
-        pss_sumchargeenergy::Matrix{T},
-        α::Matrix{T},
-        β::Matrix{T},
-        θ::Any,
+            x::Matrix{T},
+            u::Matrix{T},
+            v::Matrix{T},
+            su₀::Matrix{T},
+            sd₀::Matrix{T},
+            pg₀::Matrix{T},
+            pgₖ::Array{T, 3},
+            sr⁺::Matrix{T},
+            sr⁻::Matrix{T},
+            Δpd::Matrix{T},
+            Δpw::Matrix{T},
+            κ⁺::Matrix{T},
+            κ⁻::Matrix{T},
+            pc⁺::Matrix{T},
+            pc⁻::Matrix{T},
+            qc::Matrix{T},
+            pss_sumchargeenergy::Matrix{T},
+            α::Matrix{T},
+            β::Matrix{T},
+            θ::Any
     ) where {T <: VariableRef}
-        return new{T}(x, u, v, su₀, sd₀, pg₀, pgₖ, sr⁺, sr⁻, Δpd, Δpw, κ⁺, κ⁻, pc⁺, pc⁻, qc, pss_sumchargeenergy, α, β, θ)
+        return new{T}(
+            x, u, v, su₀, sd₀, pg₀, pgₖ, sr⁺, sr⁻, Δpd, Δpw, κ⁺, κ⁻, pc⁺, pc⁻, qc, pss_sumchargeenergy, α, β, θ)
     end
 end
 
@@ -119,7 +120,7 @@ function build_decision_variables(; kwargs...)
         defaults[:pss_sumchargeenergy],
         defaults[:α],
         defaults[:β],
-        defaults[:θ],
+        defaults[:θ]
     )
 end
 
@@ -201,7 +202,7 @@ function build_constraints(; kwargs...)
         defaults[:units_pwlblock_dwbound_constr],
         defaults[:balance_constr],
         defaults[:transmissionline_powerflow_upbound_constr],
-        defaults[:transmissionline_powerflow_downbound_constr],
+        defaults[:transmissionline_powerflow_downbound_constr]
     )
 end
 
@@ -281,7 +282,7 @@ function build_dual_cuts_expr_coefficient(; kwargs...)
         :u_alignment_flag => nothing,
         :v_alignment_flag => nothing,
         :dual_coeffVector => Float64[],
-        :operator_associativity => Float64[],
+        :operator_associativity => Float64[]
     )
 
     for (k, v) in kwargs
@@ -304,6 +305,6 @@ function build_dual_cuts_expr_coefficient(; kwargs...)
         defaults[:u_alignment_flag],
         defaults[:v_alignment_flag],
         defaults[:dual_coeffVector],
-        defaults[:operator_associativity],
+        defaults[:operator_associativity]
     )
 end

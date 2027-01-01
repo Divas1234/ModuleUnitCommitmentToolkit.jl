@@ -33,7 +33,7 @@ const SCENARIO_LIMIT = parse(Int, get(ENV, "UC_SCENARIO_LIMIT", "1"))
 const CALIBRATION = (
     MODEL_CONSIDER_BESS = false,
     MODEL_CONSIDER_FREQUENCY_CONTROL = false,
-    BENCHMARK_UC_USE_DRO = false,
+    BENCHMARK_UC_USE_DRO = false
 )
 
 # output_dir may be absolute or relative.
@@ -48,7 +48,7 @@ request = UCSolveRequest(
     calibration = CALIBRATION,
     output_dir = OUTPUT_DIR,
     # :detailed prints boundary/configuration reports and detailed results after solving.
-    verbosity = :detailed,
+    verbosity = :detailed
 )
 
 println("[2/3] Solving with the benchmark algorithm...")

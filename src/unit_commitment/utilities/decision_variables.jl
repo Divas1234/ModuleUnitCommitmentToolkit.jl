@@ -73,7 +73,7 @@ const _UC_VARIABLE_ALIASES = Dict{Symbol, Symbol}(
     :bess_discharge_bin => :κ⁻,
     :bess_charge => :pc⁺,
     :bess_discharge => :pc⁻,
-    :bess_soc => :qc,
+    :bess_soc => :qc
 )
 
 """

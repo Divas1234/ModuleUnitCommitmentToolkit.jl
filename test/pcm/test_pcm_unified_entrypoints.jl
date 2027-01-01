@@ -19,7 +19,7 @@ using Test
         (:clustered_overlap, :clustered_overlap),
         (:clustered_adaptive_overlap, :clustered_overlap),
         (:benchmark, :benchmark),
-        (:integrated_uc, :benchmark),
+        (:integrated_uc, :benchmark)
     )
         @test pcm_method_spec(alias; cfg = cfg)[1] === expected
         @test PCMAlgorithm(method = alias).method === expected
@@ -36,7 +36,7 @@ using Test
             load_profile = "baseline",
             performance_mode = "fast",
             network_constraints = false,
-            data_file = data_path,
+            data_file = data_path
         )
         res_std = run_pcm(:standard; cfg = smoke_cfg)
         @test res_std.status == "OPTIMAL"

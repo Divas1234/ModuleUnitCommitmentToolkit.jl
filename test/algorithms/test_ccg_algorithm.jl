@@ -1,8 +1,6 @@
 @testset "ccg algorithm helpers" begin
-    winds_freq_param = [
-        1.0 1.0 0.05 0.0 0.0 0.1
-        1.0 1.0 0.05 0.0 0.0 0.1
-    ]
+    winds_freq_param = [1.0 1.0 0.05 0.0 0.0 0.1
+                        1.0 1.0 0.05 0.0 0.0 0.1]
     winds, _ = genscenario(winds_freq_param, 1; scenario_limit = 4)
     loads = load([1], [1], reshape(fill(1.0, 24), 1, 24))
     data = (winds = winds, loads = loads, NS = winds.scenarios_nums)
@@ -19,7 +17,8 @@
     @test_throws ArgumentError choose_initial_ccg_scenarios(data, 0)
     @test_throws ArgumentError choose_initial_ccg_scenarios(data, data.NS + 1)
 
-    evaluation = Dict(1 => (recourse_cost = 10.0,), 2 => (recourse_cost = 50.0,), 3 => (recourse_cost = 40.0,), 4 => (recourse_cost = 20.0,))
+    evaluation = Dict(1 => (recourse_cost = 10.0,), 2 => (recourse_cost = 50.0,),
+        3 => (recourse_cost = 40.0,), 4 => (recourse_cost = 20.0,))
     worst_probability = [0.1, 0.2, 0.6, 0.1]
     @test choose_ccg_scenarios_to_add(evaluation, [1, 2, 3, 4], 2, worst_probability) == [3, 2]
     @test choose_ccg_scenarios_to_add(evaluation, Int64[], 2, worst_probability) == Int64[]

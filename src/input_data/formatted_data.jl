@@ -59,7 +59,7 @@ const _LEGACY_UCCONFIG_FIELDS = Dict{Symbol, Symbol}(
     :is_ConsiderDataCentra => :consider_data_center,
     :is_ConsiderFrequencyControl => :consider_frequency_control,
     :is_ConsiderBESS => :consider_bess,
-    :is_ConsiderMultiCUTs => :consider_multi_cuts,
+    :is_ConsiderMultiCUTs => :consider_multi_cuts
 )
 
 function Base.getproperty(cfg::UCConfig, name::Symbol)
@@ -113,7 +113,7 @@ function config_from_env()
         model_env_int("MODEL_CONSIDER_DATA_CENTER", 0),
         model_env_int("MODEL_CONSIDER_FREQUENCY_CONTROL", 0),
         consider_bess,
-        model_env_int("MODEL_CONSIDER_MULTI_CUTS", 1),
+        model_env_int("MODEL_CONSIDER_MULTI_CUTS", 1)
     )
 end
 
@@ -164,18 +164,19 @@ mutable struct ThermalUnits
     area::Vector{Int}                     # Frequency-control area ID (defaults to all 1)
 
     function ThermalUnits(
-        index, locatebus, p_max, p_min, ramp_up, ramp_down, startup_ramp, shutdown_ramp,
-        min_up_time, min_down_time,
-        x_0, t_0, p_0, coeff_a, coeff_b, coeff_c, coeff_hot_startup, coeff_cold_startup, coeff_shutdown, cold_start_time_limit,
-        Hg, Dg, Kg, Fg, Tg, Rg;
-        t_1 = zeros(Float64, length(t_0)),
-        area = ones(Int, length(index)),
+            index, locatebus, p_max, p_min, ramp_up, ramp_down, startup_ramp, shutdown_ramp,
+            min_up_time, min_down_time,
+            x_0, t_0, p_0, coeff_a, coeff_b, coeff_c, coeff_hot_startup,
+            coeff_cold_startup, coeff_shutdown, cold_start_time_limit,
+            Hg, Dg, Kg, Fg, Tg, Rg;
+            t_1 = zeros(Float64, length(t_0)),
+            area = ones(Int, length(index))
     )
         return new(
             index, locatebus, p_max, p_min, ramp_up, ramp_down, startup_ramp, shutdown_ramp,
             min_up_time, min_down_time, x_0, t_0, Float64.(t_1), p_0, coeff_a, coeff_b, coeff_c,
             coeff_hot_startup, coeff_cold_startup, coeff_shutdown, cold_start_time_limit,
-            Hg, Dg, Kg, Fg, Tg, Rg, Int.(area),
+            Hg, Dg, Kg, Fg, Tg, Rg, Int.(area)
         )
     end
 end
@@ -193,7 +194,7 @@ const _LEGACY_THERMAL_UNIT_FIELDS = Dict{Symbol, Symbol}(
     :coffi_cold_shutup_1 => :coeff_hot_startup,
     :coffi_cold_shutup_2 => :coeff_cold_startup,
     :coffi_cold_shutdown_1 => :coeff_shutdown,
-    :coffi_cold_shutdown_2 => :cold_start_time_limit,
+    :coffi_cold_shutdown_2 => :cold_start_time_limit
 )
 
 function Base.getproperty(u::ThermalUnits, name::Symbol)
@@ -281,8 +282,10 @@ struct DataCenters
     μ::Vector{Float64}                         # IT computational task service processing capability
     computational_power_tasks::Matrix{Float64} # Time-series IT task allocation matrix (ND2 x NT)
 
-    function DataCenters(index, locatebus, p_max, p_min, voltage_regulation, idle_power, sv_constant, λ, μ, computational_power_tasks)
-        return new(index, locatebus, p_max, p_min, voltage_regulation, idle_power, sv_constant, λ, μ, computational_power_tasks)
+    function DataCenters(index, locatebus, p_max, p_min, voltage_regulation,
+            idle_power, sv_constant, λ, μ, computational_power_tasks)
+        return new(index, locatebus, p_max, p_min, voltage_regulation,
+            idle_power, sv_constant, λ, μ, computational_power_tasks)
     end
 end
 

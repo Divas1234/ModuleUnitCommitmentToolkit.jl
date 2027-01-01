@@ -30,13 +30,13 @@ const CALIBRATIONS = Dict(
     :benchmark => (
         MODEL_CONSIDER_BESS = false,
         MODEL_CONSIDER_FREQUENCY_CONTROL = false,
-        BENCHMARK_UC_USE_DRO = false,
+        BENCHMARK_UC_USE_DRO = false
     ),
     :benders => (
         MODEL_CONSIDER_BESS = false,
         MODEL_CONSIDER_FREQUENCY_CONTROL = false,
         BENDERS_MAX_ITERATIONS = 1,
-        BENDERS_PARALLEL_SUBPROBLEMS = false,
+        BENDERS_PARALLEL_SUBPROBLEMS = false
     ),
     :ccg => (
         MODEL_CONSIDER_BESS = false,
@@ -44,16 +44,16 @@ const CALIBRATIONS = Dict(
         CCG_INITIAL_SCENARIOS = 1,
         CCG_SCENARIOS_PER_ITERATION = 1,
         CCG_MAX_ITERATIONS = 1,
-        CCG_PARALLEL_RECOURSE = false,
-    ),
+        CCG_PARALLEL_RECOURSE = false
+    )
 )
 
 function print_summary(algorithm, result)
     println("\n--- $(algorithm) ---")
-    print_uc_result(result)
+    return print_uc_result(result)
 end
 
-results = Dict{Symbol,Any}()
+results = Dict{Symbol, Any}()
 
 for algorithm in (:benchmark, :benders, :ccg)
     println("Running $(algorithm) through the common solve_uc entry...")
@@ -66,7 +66,7 @@ for algorithm in (:benchmark, :benders, :ccg)
         scenario_limit = SCENARIO_LIMIT,
         calibration = CALIBRATIONS[algorithm],
         output_dir = joinpath(OUTPUT_ROOT, String(algorithm)),
-        verbosity = :silent,
+        verbosity = :silent
     )
     result = solve_uc(request)
     results[algorithm] = result

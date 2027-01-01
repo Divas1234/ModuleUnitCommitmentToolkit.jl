@@ -30,7 +30,7 @@ function _slice_pcm_window_winds(winds, t_start::Int, t_end::Int)
         winds.Rw,
         winds.Mw,
         winds.Dw,
-        winds.Tw,
+        winds.Tw
     )
 end
 
@@ -43,7 +43,7 @@ function _update_units_initial_state(units, results::AbstractDict, NG::Int, wind
             units,
             results["u₀"][1:NG, 1:window_hours],
             results["v₀"][1:NG, 1:window_hours],
-            NG,
+            NG
         )
         next_units.t_0 = Float64.(res_up[:, 1])
         next_units.t_1 = Float64.(res_down[:, 1])
@@ -58,10 +58,10 @@ Execute non-overlapping fixed-horizon PCM (or full-horizon Benchmark when `polic
 without mutating any global script state.
 """
 function execute_fixed_horizon_pcm(
-    formulation::AbstractPCMFormulation,
-    policy::FixedHorizonPolicy;
-    cfg::PCMConfig = PCMConfig(),
-    label::String = "",
+        formulation::AbstractPCMFormulation,
+        policy::FixedHorizonPolicy;
+        cfg::PCMConfig = PCMConfig(),
+        label::String = ""
 )
     Random.seed!(cfg.random_seed)
     t_start_wall = time()
@@ -69,7 +69,8 @@ function execute_fixed_horizon_pcm(
 
     env_pairs = Pair{String, String}[]
     if formulation isa ClusteredFormulation
-        haskey(ENV, "PCM_CLUSTER_OUTPUT_BINS") || push!(env_pairs, "PCM_CLUSTER_OUTPUT_BINS" => (perf == "fast" ? "5" : "9"))
+        haskey(ENV, "PCM_CLUSTER_OUTPUT_BINS") ||
+            push!(env_pairs, "PCM_CLUSTER_OUTPUT_BINS" => (perf == "fast" ? "5" : "9"))
     end
     haskey(ENV, "PCM_MIP_GAP") || push!(env_pairs, "PCM_MIP_GAP" => (perf == "fast" ? "0.03" : "0.015"))
 
@@ -120,7 +121,7 @@ function execute_fixed_horizon_pcm(
                 k,
                 d.hydros,
                 d.NH;
-                formulation = formulation_sym,
+                formulation = formulation_sym
             )
             dt_win = time() - t_win
             push!(interval_times, dt_win)
@@ -163,7 +164,7 @@ function execute_fixed_horizon_pcm(
             interval_costs = interval_costs,
             interval_times = interval_times,
             commitment = full_x,
-            dispatch = full_p,
+            dispatch = full_p
         )
     end
 end

@@ -47,11 +47,11 @@ Flow(Line l) = Sum(GSDF(l, Bus b) * Net_Injection(Bus b))
 Net_Injection(Bus b) = P_gen + P_wind_net - P_load_net + sum(device_net_injection(dev))
 """
 function add_transmission_constraints!(
-    scuc::Model,
-    NT, NG, ND, NC, NW, NL, NS, units, loads, winds, lines, storages, Gsdf, config_param,
-    ND2 = nothing,
-    data_centers = nothing;
-    extra_devices = (),
+        scuc::Model,
+        NT, NG, ND, NC, NW, NL, NS, units, loads, winds, lines, storages, Gsdf, config_param,
+        ND2 = nothing,
+        data_centers = nothing;
+        extra_devices = ()
 )
 
     # Only apply constraints if network modeling is enabled and GSDF data is available
@@ -80,16 +80,29 @@ function add_transmission_constraints!(
             subGsdf_winds = Gsdf[l, winds.locatebus]
             subGsdf_loads = Gsdf[l, loads.locatebus]
 
-            flow = @expression(
-                scuc,
+            flow = @expression(scuc,
                 [s = 1:NS, t = 1:NT],
                 sum(subGsdf_units[i] * pg₀[i + (s - 1) * NG, t] for i in 1:NG) +
-                (NW > 0 ? sum(subGsdf_winds[w] * (winds.scenarios_curve[s, t] * winds.p_max[w, 1] - Δpw[(s - 1) * NW + w, t]) for w in 1:NW) : 0.0) -
-                (ND > 0 ? sum(subGsdf_loads[d] * (loads.load_curve[d, t] - Δpd[(s - 1) * ND + d, t]) for d in 1:ND) : 0.0) +
-                (isempty(active_devices) ? 0.0 : sum(device_net_injection(scuc, dev, s, t, gsdf_row) for dev in active_devices))
-            )
-            push!(transmissionline_powerflow_upbound_constr, @constraint(scuc, [s = 1:NS, t = 1:NT], flow[s, t] <= lines.p_max[l, 1]))
-            push!(transmissionline_powerflow_downbound_constr, @constraint(scuc, [s = 1:NS, t = 1:NT], flow[s, t] >= lines.p_min[l, 1]))
+                (if NW > 0
+                    sum(subGsdf_winds[w] * (winds.scenarios_curve[s, t] * winds.p_max[w, 1] - Δpw[(s - 1) * NW + w, t])
+                    for w in 1:NW)
+                else
+                    0.0
+                end) -
+                (if ND > 0
+                    sum(subGsdf_loads[d] * (loads.load_curve[d, t] - Δpd[(s - 1) * ND + d, t]) for d in 1:ND)
+                else
+                    0.0
+                end) +
+                (if isempty(active_devices)
+                    0.0
+                else
+                    sum(device_net_injection(scuc, dev, s, t, gsdf_row) for dev in active_devices)
+                end))
+            push!(transmissionline_powerflow_upbound_constr, @constraint(scuc, [s = 1:NS, t = 1:NT],
+                flow[s, t] <= lines.p_max[l, 1]))
+            push!(transmissionline_powerflow_downbound_constr, @constraint(scuc, [s = 1:NS, t = 1:NT],
+                flow[s, t] >= lines.p_min[l, 1]))
         end
         println("\t constraints: 10) transmissionline limits for basline\t\t\t done")
         return scuc, transmissionline_powerflow_upbound_constr, transmissionline_powerflow_downbound_constr

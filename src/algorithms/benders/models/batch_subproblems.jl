@@ -4,22 +4,22 @@
 Build independent per-scenario LP recourse subproblems for multi-cut Benders decomposition.
 """
 function get_batch_scuc_subproblems_for_scenario(
-    NT::Int64,
-    NB::Int64,
-    NL::Int64,
-    NG::Int64,
-    ND::Int64,
-    NC::Int64,
-    ND2::Int64,
-    NW::Int64,
-    units::unit,
-    winds::wind,
-    loads::load,
-    lines::transmissionline,
-    data_centers::DataCenters,
-    psses::pss,
-    scenarios_prob::Float64,
-    config_param::config,
+        NT::Int64,
+        NB::Int64,
+        NL::Int64,
+        NG::Int64,
+        ND::Int64,
+        NC::Int64,
+        ND2::Int64,
+        NW::Int64,
+        units::unit,
+        winds::wind,
+        loads::load,
+        lines::transmissionline,
+        data_centers::DataCenters,
+        psses::pss,
+        scenarios_prob::Float64,
+        config_param::config
 )
     config_param.consider_multi_cuts == 1 ||
         throw(ArgumentError("Batch scenario subproblems require config_param.consider_multi_cuts == 1; got $(config_param.consider_multi_cuts)"))
@@ -44,7 +44,7 @@ function get_batch_scuc_subproblems_for_scenario(
             data_centers,
             psses,
             scenarios_prob,
-            config_param,
+            config_param
         )
         batch_scuc_model_structure_dic[s] = scenario_subproblem_struct
     end
@@ -86,7 +86,7 @@ function build_mean_scenario_wind(winds::wind, scenarios_prob::Float64 = 1.0)
         winds.Rw,
         winds.Mw,
         winds.Dw,
-        winds.Tw,
+        winds.Tw
     )
 end
 
@@ -103,7 +103,7 @@ function build_single_scenario_wind(winds::wind, scenario_index::Int64, scenario
         winds.Rw,
         winds.Mw,
         winds.Dw,
-        winds.Tw,
+        winds.Tw
     )
 end
 
@@ -122,7 +122,7 @@ function build_scenario_group_wind(winds::wind, scenario_indices::Vector{Int}, g
         winds.Mw,
         winds.Dw,
         winds.Tw;
-        area = winds.area,
+        area = winds.area
     )
 end
 
@@ -135,22 +135,22 @@ Build Jensen-inequality subproblems covering every scenario:
    (each `|G_k| >= 2`, weight `|G_k| / NS`): `sum(θ[s] for s in G_k) >= (|G_k|/NS) * Q(x, E[ξ | G_k])`.
 """
 function build_jensen_subproblem_groups(
-    NT::Int64,
-    NB::Int64,
-    NL::Int64,
-    NG::Int64,
-    ND::Int64,
-    NC::Int64,
-    ND2::Int64,
-    NW::Int64,
-    units::unit,
-    winds::wind,
-    loads::load,
-    lines::transmissionline,
-    data_centers::DataCenters,
-    psses::pss,
-    config_param::config;
-    max_groups::Int = parse(Int, get(ENV, "BENDERS_JENSEN_MAX_GROUPS", "4")),
+        NT::Int64,
+        NB::Int64,
+        NL::Int64,
+        NG::Int64,
+        ND::Int64,
+        NC::Int64,
+        ND2::Int64,
+        NW::Int64,
+        units::unit,
+        winds::wind,
+        loads::load,
+        lines::transmissionline,
+        data_centers::DataCenters,
+        psses::pss,
+        config_param::config;
+        max_groups::Int = parse(Int, get(ENV, "BENDERS_JENSEN_MAX_GROUPS", "4"))
 )
     NS = Int(winds.scenarios_nums)
     NS < 2 && return NamedTuple{(:scenarios, :subproblem), Tuple{Vector{Int}, SCUC_Model}}[]
@@ -159,7 +159,7 @@ function build_jensen_subproblem_groups(
     # 1. Global mean Jensen subproblem
     all_scenarios = collect(1:NS)
     global_sub = build_jensen_subproblem_for_mean_scenario(
-        NT, NB, NL, NG, ND, NC, ND2, NW, units, winds, loads, lines, data_centers, psses, config_param,
+        NT, NB, NL, NG, ND, NC, ND2, NW, units, winds, loads, lines, data_centers, psses, config_param
     )
     push!(groups, (scenarios = all_scenarios, subproblem = global_sub))
 
@@ -176,7 +176,8 @@ function build_jensen_subproblem_groups(
             group_prob = Float64(length(g_scenarios)) / Float64(NS)
             group_winds = build_scenario_group_wind(winds, g_scenarios, group_prob)
             _, group_sub = bd_subfunction(
-                NT, NB, NL, NG, ND, NC, ND2, Int64(1), NW, units, group_winds, loads, lines, data_centers, psses, group_prob, config_param,
+                NT, NB, NL, NG, ND, NC, ND2, Int64(1), NW, units, group_winds,
+                loads, lines, data_centers, psses, group_prob, config_param
             )
             push!(groups, (scenarios = g_scenarios, subproblem = group_sub))
         end
@@ -185,24 +186,24 @@ function build_jensen_subproblem_groups(
 end
 
 function build_jensen_subproblem_for_mean_scenario(
-    NT::Int64,
-    NB::Int64,
-    NL::Int64,
-    NG::Int64,
-    ND::Int64,
-    NC::Int64,
-    ND2::Int64,
-    NW::Int64,
-    units::unit,
-    winds::wind,
-    loads::load,
-    lines::transmissionline,
-    data_centers::DataCenters,
-    psses::pss,
-    config_param::config,
+        NT::Int64,
+        NB::Int64,
+        NL::Int64,
+        NG::Int64,
+        ND::Int64,
+        NC::Int64,
+        ND2::Int64,
+        NW::Int64,
+        units::unit,
+        winds::wind,
+        loads::load,
+        lines::transmissionline,
+        data_centers::DataCenters,
+        psses::pss,
+        config_param::config
 )
     mean_winds = build_mean_scenario_wind(winds, 1.0)
-    _, jensen_subproblem_struct =
-        bd_subfunction(NT, NB, NL, NG, ND, NC, ND2, Int64(1), NW, units, mean_winds, loads, lines, data_centers, psses, 1.0, config_param)
+    _, jensen_subproblem_struct = bd_subfunction(NT, NB, NL, NG, ND, NC, ND2, Int64(1), NW, units, mean_winds,
+        loads, lines, data_centers, psses, 1.0, config_param)
     return jensen_subproblem_struct
 end

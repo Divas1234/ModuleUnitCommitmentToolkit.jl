@@ -58,7 +58,7 @@ function save_details_scheduled_results(config_param, results; winds = nothing, 
             1;
             config_param = config_param,
             winds = winds,
-            output_dir = output_dir,
+            output_dir = output_dir
         )
     else
         println("Skipping saving results due to optimization failure.")
@@ -67,11 +67,12 @@ end
 
 #LINK -  save the main results as .txt file
 function save_UCresults(
-    x₀, bench_x₀, p₀, pᵨ, pᵩ, seq_sr⁺, seq_sr⁻,
-    pss_charge_p⁺, pss_charge_p⁻,
-    su_cost, sd_cost, prod_cost, cost_sr⁺, cost_sr⁻,
-    bench_p₀, bench_pᵨ, bench_pᵩ, bench_seq_sr⁺, bench_seq_sr⁻, bench_pss_charge_p⁺, bench_pss_charge_p⁻, bench_su_cost, bench_sd_cost, bench_prod_cost, bench_cost_sr⁺, bench_cost_sr⁻,
-    NT, NG, ND, NW, units, winds,
+        x₀, bench_x₀, p₀, pᵨ, pᵩ, seq_sr⁺, seq_sr⁻,
+        pss_charge_p⁺, pss_charge_p⁻,
+        su_cost, sd_cost, prod_cost, cost_sr⁺, cost_sr⁻,
+        bench_p₀, bench_pᵨ, bench_pᵩ, bench_seq_sr⁺, bench_seq_sr⁻, bench_pss_charge_p⁺, bench_pss_charge_p⁻,
+        bench_su_cost, bench_sd_cost, bench_prod_cost, bench_cost_sr⁺, bench_cost_sr⁻,
+        NT, NG, ND, NW, units, winds
 )
     output_path = joinpath(uc_output_dir(), "bench", "mydata_1.jld")
     mkpath(dirname(output_path))
@@ -108,7 +109,7 @@ function save_UCresults(
         "bench_sd_cost", bench_sd_cost,
         "bench_prod_cost", bench_prod_cost,
         "bench_cost_sr⁺", bench_cost_sr⁺,
-        "bench_cost_sr⁻", bench_cost_sr⁻,
+        "bench_cost_sr⁻", bench_cost_sr⁻
     )
 end
 
@@ -118,16 +119,16 @@ function read_UCresults(output_path::AbstractString = joinpath(uc_output_dir(), 
 end
 
 function savebalance_result(
-    bench_p₀,
-    bench_pᵨ,
-    bench_pᵩ,
-    bench_pss_charge_p⁺,
-    bench_pss_charge_p⁻,
-    flag;
-    config_param = nothing,
-    winds = nothing,
-    output_dir = nothing,
-    scenario_index::Int = 1,
+        bench_p₀,
+        bench_pᵨ,
+        bench_pᵩ,
+        bench_pss_charge_p⁺,
+        bench_pss_charge_p⁻,
+        flag;
+        config_param = nothing,
+        winds = nothing,
+        output_dir = nothing,
+        scenario_index::Int = 1
 )
     nt = size(bench_p₀, 2)
     ns = (winds !== nothing && hasproperty(winds, :scenarios_nums)) ? max(1, Int(winds.scenarios_nums)) : 1

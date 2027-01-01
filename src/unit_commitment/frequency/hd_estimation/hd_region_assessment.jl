@@ -156,7 +156,7 @@ function hd_evaluate_nadir_critical_inertia(D_sync::Float64, p::HDFrequencyParam
         H_vsm = p.H_vsm,
         D_vsm = p.D_vsm,
         K_conv = p.K_conv,
-        include_overdamped = true,
+        include_overdamped = true
     )
 
     # Scan from a small positive inertia up to H_win_hi (zero-allocation lazy range)
@@ -289,7 +289,7 @@ function assess_hd_frequency_region(p::HDFrequencyParameters)
         max_inertia_bound,
         quad_coeffs,
         feasible_indices,
-        vertices,
+        vertices
     )
 end
 
@@ -315,7 +315,7 @@ function hd_region_summary_dataframe(res::HDFrequencyRegionResult)
             "Nadir Limit (Hz) -> Nadir Min Damping (pu)",
             "Overall Min / Max Damping Bound D_min / D_max (pu)",
             "Overall Min / Max Inertia Bound H_min / H_max (s)",
-            "Feasible Grid Points",
+            "Feasible Grid Points"
         ],
         value = [
             string(p.area_id),
@@ -330,7 +330,7 @@ function hd_region_summary_dataframe(res::HDFrequencyRegionResult)
             "$(round(p.nadir_limit_hz; digits = 2)) -> $(round(res.nadir_min_damping_sync; digits = 4))",
             "$(round(res.min_damping_demand; digits = 4)) / $(round(res.max_damping_bound; digits = 4))",
             "$(round(res.min_inertia_demand; digits = 4)) / $(round(res.max_inertia_bound; digits = 4))",
-            "$(length(res.feasible_indices)) / $(length(res.damping_grid))",
-        ],
+            "$(length(res.feasible_indices)) / $(length(res.damping_grid))"
+        ]
     )
 end
