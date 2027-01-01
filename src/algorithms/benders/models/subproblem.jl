@@ -221,22 +221,22 @@ function bd_subfunction(
 
     # DEBUG - Helper
     all_constraints_dict[:key_winds_curt_constr] = if isempty(_winds_curt_constr)
-        ConstraintRef[]
+        ConType[]
     else
         vec(collect(Iterators.flatten(_winds_curt_constr)))
     end
     all_constraints_dict[:key_loads_curt_constr] = if isempty(_loads_curt_const)
-        ConstraintRef[]
+        ConType[]
     else
         vec(collect(Iterators.flatten(_loads_curt_const)))
     end
     all_constraints_dict[:key_transmissionline_powerflow_upbound_constr] = if isempty(_transmissionline_powerflow_upbound_constr)
-        ConstraintRef[]
+        ConType[]
     else
         vec(vcat(_transmissionline_powerflow_upbound_constr...))
     end
     all_constraints_dict[:key_transmissionline_powerflow_downbound_constr] = if isempty(_transmissionline_powerflow_downbound_constr)
-        ConstraintRef[]
+        eltype(T2)[]
     else
         vec(vcat(_transmissionline_powerflow_downbound_constr...))
     end

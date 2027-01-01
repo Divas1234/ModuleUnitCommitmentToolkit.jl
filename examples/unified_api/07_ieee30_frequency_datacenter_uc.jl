@@ -56,6 +56,7 @@ using ModuleUnitCommitmentToolkit
 using PowerSystems
 using DataFrames
 using CSV
+load_runtime_config!()
 
 """Parse an environment variable as a positive integer and fail early with a clear error."""
 function positive_int_env(name::AbstractString, default::Int)
@@ -369,6 +370,7 @@ const CALIBRATION = (
     # The demonstration contingency size is controlled by an entry environment variable;
     # use the actual N-1 contingency for formal studies.
     FREQUENCY_CONTINGENCY_FRACTION = FREQUENCY_CONTINGENCY_FRACTION,
+    FREQUENCY_NADIR_FIT_CONTINGENCY_FRACTION = FREQUENCY_CONTINGENCY_FRACTION,
     MODEL_MAX_ITERATIONS_NUM = 5,
     CCG_INITIAL_SCENARIOS = 1,
     CCG_SCENARIOS_PER_ITERATION = 1,

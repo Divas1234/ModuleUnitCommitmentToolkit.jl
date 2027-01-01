@@ -44,7 +44,7 @@ function add_unit_operation_constraints!(scuc::Model, NT, NG, units, onoffinit)
             Int64(0)
         end
         for t in 1:L_up
-            push!(units_minuptime_constr, @constraint(scuc, x[i, t] >= 1.0))
+            push!(units_minuptime_constr, @constraint(scuc, 1.0 - x[i, t] <= 0.0))
         end
         if tu >= 1
             for t in (L_up + 1):NT
@@ -66,7 +66,7 @@ function add_unit_operation_constraints!(scuc::Model, NT, NG, units, onoffinit)
             Int64(0)
         end
         for t in 1:L_down
-            push!(units_mindowntime_constr, @constraint(scuc, x[i, t] <= 0.0))
+            push!(units_mindowntime_constr, @constraint(scuc, 1.0 * x[i, t] <= 0.0))
         end
         if td >= 1
             for t in (L_down + 1):NT

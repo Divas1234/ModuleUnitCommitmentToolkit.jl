@@ -44,10 +44,13 @@ data_centers = setup.data_centers
 # filtering or stochastic generator changes.
 NW = Int64(length(winds.index))
 
-# Jensen cuts are an optional strengthening path. They are intentionally gated
-# behind both the ENV switch and multi-cut mode because the cut depends on a
-# mean-scenario subproblem aligned with per-scenario theta variables.
-jensen_subproblem_struct = if get(ENV, "BENDERS_ENABLE_JENSEN_CUT", "0") == "1" && config_param.consider_multi_cuts == 1
+# Jensen cuts are an optional strengthening path. Reuse the grouped Jensen
+# subproblems constructed by `build_benders_setup` when available; fall back to
+# the legacy single-group mean-scenario subproblem only when requested explicitly.
+jensen_subproblem_groups = setup.jensen_groups
+jensen_subproblem_struct = if jensen_subproblem_groups === nothing &&
+                              get(ENV, "BENDERS_ENABLE_JENSEN_CUT", "0") == "1" &&
+                              config_param.consider_multi_cuts == 1
     build_jensen_subproblem_for_mean_scenario(
         NT, NB, NL, NG, ND, NC, ND2, NW, units, winds, loads, lines, data_centers, psses, config_param)
 else
@@ -107,6 +110,8 @@ else
     multiple_benders_decomposition_scuc(
         scuc_masterproblem, scuc_subproblem, master_model_struct, batch_sub_model_struct_dic,
         winds, config_param, NG, NT, NW, ND, NL;
-        jensen_subproblem_struct = jensen_subproblem_struct
+        jensen_subproblem_struct = jensen_subproblem_struct,
+        jensen_subproblem_groups = jensen_subproblem_groups,
+        units = units
     )
 end

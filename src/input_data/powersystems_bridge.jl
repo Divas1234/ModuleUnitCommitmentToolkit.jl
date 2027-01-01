@@ -558,8 +558,12 @@ function extract_uc_data_from_powersystems(
             push!(p_min, Float64(limits.min))
             ru_per_min = ramps === nothing ? nothing : _field_or_default(ramps, :up, nothing)
             rd_per_min = ramps === nothing ? nothing : _field_or_default(ramps, :down, nothing)
-            push!(ramp_up, ru_per_min === nothing ? maximum_power : Float64(ru_per_min) * 60.0)
-            push!(ramp_down, rd_per_min === nothing ? maximum_power : Float64(rd_per_min) * 60.0)
+            ru_val = ru_per_min === nothing ? 0.0 : Float64(ru_per_min)
+            rd_val = rd_per_min === nothing ? 0.0 : Float64(rd_per_min)
+            # MATPOWER cases leave ramp_limits at (up = 0.0, down = 0.0) when
+            # unconstrained; fall back to maximum_power rather than freezing dispatch.
+            push!(ramp_up, ru_val > 0.0 ? ru_val * 60.0 : maximum_power)
+            push!(ramp_down, rd_val > 0.0 ? rd_val * 60.0 : maximum_power)
             push!(startup_ramp, maximum_power)
             push!(shutdown_ramp, maximum_power)
             push!(min_up, Float64(_field_or_default(time_limits, :up, 1.0)))
@@ -594,7 +598,12 @@ function extract_uc_data_from_powersystems(
             inertia, damping, gain, turbine_fraction, time_constant, droop
         )
 
-        branches = sort(collect(get_components(ACBranch, sys)), by = get_name)
+        # Filter ACBranch to ACTransmission lines/transformers with reactance & rating
+        # (excludes TwoTerminalHVDC links such as TwoTerminalGenericHVDCLine in RTS-GMLC).
+        branches = sort(
+            filter(b -> b isa ACTransmission && applicable(get_x, b), collect(get_components(ACBranch, sys))),
+            by = get_name
+        )
         branch_count = length(branches)
         lines = transmissionline(
             collect(Int64(1):Int64(branch_count)),

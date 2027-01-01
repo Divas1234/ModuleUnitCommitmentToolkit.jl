@@ -272,7 +272,10 @@ function read_powersystems_case(sys::System, case_dir::String; scenario_limit::I
         )
 
         # --- 2. Map Transmission Lines ---
-        branches = sort(collect(get_components(ACBranch, sys)), by = get_name)
+        branches = sort(
+            filter(b -> b isa ACTransmission && applicable(get_x, b), collect(get_components(ACBranch, sys))),
+            by = get_name
+        )
         NL = length(branches)
         Trans_index = collect(1:NL)
         Trans_From = [bus_index(get_from(get_arc(b))) for b in branches]

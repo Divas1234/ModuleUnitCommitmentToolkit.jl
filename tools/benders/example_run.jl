@@ -12,6 +12,7 @@ using Pkg
 Pkg.activate(normpath(joinpath(@__DIR__, "..", "..")))
 
 using ModuleUnitCommitmentToolkit
+load_runtime_config!()
 
 function main(
         args = ARGS;

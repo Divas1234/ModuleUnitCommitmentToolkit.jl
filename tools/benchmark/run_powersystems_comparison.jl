@@ -18,8 +18,9 @@ println("====================================================")
 UnitsFreqParam, WindsFreqParam, storage_data, DataGen, GenCost, DataBranch, LoadCurve, DataLoad,
 data_center_data = readxlssheet()
 
-# 2. Build PowerSystems System
-sys = System(100.0) # 100 MVA Base Power
+# 2. Build PowerSystems System (SYSTEM_BASE per-unit on 100 MVA)
+const BASE_POWER = 100.0
+sys = System(BASE_POWER; runchecks = false)
 
 # Add Buses
 buses = Dict{Int, ACBus}()
@@ -37,7 +38,7 @@ for i in 1:NB
         area = nothing,
         load_zone = nothing
     )
-    add_component!(sys, bus; skip_validation = true)
+    add_component!(sys, bus)
     buses[i] = bus
 end
 
@@ -51,20 +52,20 @@ for i in 1:NG
         available = true,
         status = true,
         bus = buses[bus_id],
-        active_power = DataGen[i, 13],
+        active_power = DataGen[i, 13] / BASE_POWER,
         reactive_power = 0.0,
-        rating = DataGen[i, 3],
-        active_power_limits = (min = DataGen[i, 4], max = DataGen[i, 3]),
+        rating = DataGen[i, 3] / BASE_POWER,
+        active_power_limits = (min = DataGen[i, 4] / BASE_POWER, max = DataGen[i, 3] / BASE_POWER),
         reactive_power_limits = nothing,
-        ramp_limits = (up = DataGen[i, 6], down = DataGen[i, 5]),
+        ramp_limits = (up = DataGen[i, 6] / BASE_POWER, down = DataGen[i, 5] / BASE_POWER),
         operation_cost = ThermalGenerationCost(nothing),
-        base_power = 100.0,
+        base_power = BASE_POWER,
         time_limits = (up = DataGen[i, 9], down = DataGen[i, 10]),
         must_run = false,
         prime_mover_type = PrimeMovers.ST,
         fuel = ThermalFuels.COAL
     )
-    add_component!(sys, gen; skip_validation = true)
+    add_component!(sys, gen)
 end
 
 # Add Lines
@@ -83,16 +84,16 @@ for i in 1:NL
         x = DataBranch[i, 4],
         b = (from = 0.0, to = 0.0),
         g = (from = 0.0, to = 0.0),
-        rating = DataBranch[i, 5],
+        rating = DataBranch[i, 5] / BASE_POWER,
         angle_limits = (min = -1.5, max = 1.5)
     )
-    add_component!(sys, line; skip_validation = true)
+    add_component!(sys, line)
 end
 
 # Add PowerLoads
 ND = size(DataLoad, 1)
 dates = DateTime("2026-07-11T00:00:00"):Hour(1):DateTime("2026-07-11T23:00:00")
-load_profile = LoadCurve[:, 2]
+load_profile = LoadCurve[:, 2] ./ BASE_POWER
 time_series_load = SingleTimeSeries("max_active_power", PSY.TimeSeries.TimeArray(dates, load_profile))
 
 for j in 1:ND
@@ -105,11 +106,11 @@ for j in 1:ND
         bus = buses[bus_id],
         active_power = percent * load_profile[1],
         reactive_power = 0.0,
-        base_power = 100.0,
+        base_power = BASE_POWER,
         max_active_power = percent,
         max_reactive_power = 0.0
     )
-    add_component!(sys, load; skip_validation = true)
+    add_component!(sys, load)
     add_time_series!(sys, load, time_series_load)
 end
 
@@ -123,14 +124,14 @@ for w in 1:size(WindsFreqParam, 1)
         bus = buses[bus_id],
         active_power = 0.0,
         reactive_power = 0.0,
-        rating = 250.0,
+        rating = 250.0 / BASE_POWER,
         prime_mover_type = PrimeMovers.WT,
         reactive_power_limits = nothing,
         power_factor = 1.0,
-        base_power = 100.0,
+        base_power = BASE_POWER,
         operation_cost = RenewableGenerationCost(nothing)
     )
-    add_component!(sys, wind; skip_validation = true)
+    add_component!(sys, wind)
 end
 
 # Add Storages
@@ -138,25 +139,27 @@ NC = size(storage_data, 1)
 for k in 1:NC
     id = Int(storage_data[k, 1])
     bus_id = Int(storage_data[k, 2])
+    cap_mw = Float64(storage_data[k, 3])
+    cap_pu = cap_mw / BASE_POWER
     storage = EnergyReservoirStorage(;
         name = "Storage$id",
         available = true,
         bus = buses[bus_id],
         prime_mover_type = PrimeMovers.BA,
         storage_technology_type = StorageTech.OTHER_CHEM,
-        storage_capacity = storage_data[k, 3],
-        storage_level_limits = (min = storage_data[k, 4], max = storage_data[k, 3]),
-        initial_storage_capacity_level = storage_data[k, 7],
-        rating = storage_data[k, 6],
+        storage_capacity = cap_pu,
+        storage_level_limits = (min = cap_mw > 0 ? Float64(storage_data[k, 4]) / cap_mw : 0.0, max = 1.0),
+        initial_storage_capacity_level = cap_mw > 0 ? Float64(storage_data[k, 7]) / cap_mw : 0.0,
+        rating = storage_data[k, 6] / BASE_POWER,
         active_power = 0.0,
-        input_active_power_limits = (min = 0.0, max = storage_data[k, 5]),
-        output_active_power_limits = (min = 0.0, max = storage_data[k, 6]),
+        input_active_power_limits = (min = 0.0, max = storage_data[k, 5] / BASE_POWER),
+        output_active_power_limits = (min = 0.0, max = storage_data[k, 6] / BASE_POWER),
         efficiency = (in = storage_data[k, 10], out = storage_data[k, 11]),
         reactive_power = 0.0,
         reactive_power_limits = nothing,
-        base_power = 100.0
+        base_power = BASE_POWER
     )
-    add_component!(sys, storage; skip_validation = true)
+    add_component!(sys, storage)
 end
 
 # 3. Create extension CSV files in a temporary directory
@@ -219,7 +222,7 @@ const DEFAULT_WIND_AVAILABILITY_PROFILE = [0.440724927203680 0.420965256587272 0
 df_ren = DataFrame(
     generator_name = repeat(["Wind$i" for i in 1:size(WindsFreqParam, 1)], inner = 24),
     time = repeat(collect(1:24), size(WindsFreqParam, 1)),
-    generation = repeat(vec(DEFAULT_WIND_AVAILABILITY_PROFILE) * 250.0, size(WindsFreqParam, 1))
+    generation = repeat(vec(permutedims(DEFAULT_WIND_AVAILABILITY_PROFILE)) * 250.0, size(WindsFreqParam, 1))
 )
 CSV.write(joinpath(case_dir, "renewable_profiles.csv"), df_ren)
 

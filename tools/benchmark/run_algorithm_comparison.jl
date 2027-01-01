@@ -207,7 +207,9 @@ function solve_benchmark_benders(; scenario_limit::Int64 = 20)
     data_centers = setup.data_centers
 
     NW = Int64(length(winds.index))
-    jensen_subproblem_struct = if get(ENV, "BENDERS_ENABLE_JENSEN_CUT", "0") == "1" &&
+    jensen_subproblem_groups = setup.jensen_groups
+    jensen_subproblem_struct = if jensen_subproblem_groups === nothing &&
+                                  get(ENV, "BENDERS_ENABLE_JENSEN_CUT", "0") == "1" &&
                                   config_param.consider_multi_cuts == 1
         build_jensen_subproblem_for_mean_scenario(
             NT, NB, NL, NG, ND, NC, ND2, NW, units, winds, loads, lines, data_centers, psses, config_param)
@@ -218,7 +220,9 @@ function solve_benchmark_benders(; scenario_limit::Int64 = 20)
     result = multiple_benders_decomposition_scuc(
         scuc_masterproblem, scuc_subproblem, master_model_struct, batch_sub_model_struct_dic, winds, config_param,
         NG, NT, NW, ND, NL;
-        jensen_subproblem_struct = jensen_subproblem_struct
+        jensen_subproblem_struct = jensen_subproblem_struct,
+        jensen_subproblem_groups = jensen_subproblem_groups,
+        units = units
     )
 
     data = benders_data_tuple_to_namedtuple(
