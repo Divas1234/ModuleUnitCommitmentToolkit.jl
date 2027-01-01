@@ -49,6 +49,7 @@ if !isdefined(@__MODULE__, :_CLUSTERED_PCM_NETWORK_DISPATCH_INCLUDED)
         @variable(m, h[1:NH, 1:NT]>=0)
         @variable(m, wc[1:NW, 1:NT]>=0)
         # 使用驻留流产生的固定二进制路径，逐台检查出力、备用和爬坡约束。
+        eff_ramps = uc_effective_ramp_limits(units, NG)
         for i in 1:NG, t in 1:NT
 
             block = (units.p_max[i] - units.p_min[i]) / 3
@@ -60,8 +61,8 @@ if !isdefined(@__MODULE__, :_CLUSTERED_PCM_NETWORK_DISPATCH_INCLUDED)
             @constraint(m, p[i, t]-rd[i, t]>=units.p_min[i]*x[i, t])
             prev=t==1 ? units.p_0[i] : p[i, t - 1]
             prev_on=t==1 ? units.x_0[i] : x[i, t - 1]
-            @constraint(m, p[i, t]-prev<=units.ramp_up[i]*prev_on+units.shut_up[i]*y[i, t])
-            @constraint(m, prev-p[i, t]<=units.ramp_down[i]*x[i, t]+units.shut_down[i]*z[i, t])
+            @constraint(m, p[i, t]-prev<=eff_ramps.ramp_up[i]*prev_on+eff_ramps.startup_ramp[i]*y[i, t])
+            @constraint(m, prev-p[i, t]<=eff_ramps.ramp_down[i]*x[i, t]+eff_ramps.shutdown_ramp[i]*z[i, t])
         end
         for w in 1:NW, t in 1:NT
 

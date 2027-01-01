@@ -78,9 +78,13 @@ function execute_fixed_horizon_pcm(
     method_label = isempty(label) ? (policy.intervals == 1 ? "benchmark" : String(formulation_sym)) : label
 
     return withenv(env_pairs...) do
-        d = load_pcm_excel_data(; data_file = cfg.data_file, network_constraints = cfg.network_constraints)
+        d = load_pcm_data(cfg; horizon = max(24, policy.window_hours))
         apply_pcm_load_profile!(d.loads, cfg.load_profile)
-        winds, NW = genscenario(d.WindsFreqParam, 0; scenario_limit = 1)
+        winds, NW = if hasproperty(d, :winds) && d.winds !== nothing
+            (d.winds, length(d.winds.index))
+        else
+            genscenario(d.WindsFreqParam, 0; scenario_limit = 1)
+        end
         scenarios_prob = 1.0 / max(1, winds.scenarios_nums)
 
         mini_NT = policy.window_hours

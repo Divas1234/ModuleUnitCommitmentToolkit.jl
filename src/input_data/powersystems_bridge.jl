@@ -558,12 +558,11 @@ function extract_uc_data_from_powersystems(
             push!(p_min, Float64(limits.min))
             ru_per_min = ramps === nothing ? nothing : _field_or_default(ramps, :up, nothing)
             rd_per_min = ramps === nothing ? nothing : _field_or_default(ramps, :down, nothing)
-            ru_val = ru_per_min === nothing ? 0.0 : Float64(ru_per_min)
-            rd_val = rd_per_min === nothing ? 0.0 : Float64(rd_per_min)
-            # MATPOWER cases leave ramp_limits at (up = 0.0, down = 0.0) when
-            # unconstrained; fall back to maximum_power rather than freezing dispatch.
-            push!(ramp_up, ru_val > 0.0 ? ru_val * 60.0 : maximum_power)
-            push!(ramp_down, rd_val > 0.0 ? rd_val * 60.0 : maximum_power)
+            # Preserve explicit zero ramp limits (e.g. MATPOWER default `(0.0, 0.0)`) in
+            # the raw unit struct; the UC/PCM ramp builders relax zero-ramp constraints
+            # by default (`UC_RELAX_ZERO_RAMP=true`) instead of freezing dispatch.
+            push!(ramp_up, ru_per_min === nothing ? maximum_power : Float64(ru_per_min) * 60.0)
+            push!(ramp_down, rd_per_min === nothing ? maximum_power : Float64(rd_per_min) * 60.0)
             push!(startup_ramp, maximum_power)
             push!(shutdown_ramp, maximum_power)
             push!(min_up, Float64(_field_or_default(time_limits, :up, 1.0)))

@@ -118,12 +118,13 @@ if !isdefined(@__MODULE__, :_TRUE_CLUSTERED_PCM_SOLVER_INCLUDED)
         end
         n=[length(c.unit_indices) for c in clusters]
         coeffs=clustered_pcm_cost_coefficients(units, clusters)
+        eff_ramps = uc_effective_ramp_limits(units, NG)
         pmin=coeffs.pmin
         pmax=coeffs.pmax
-        ru=[minimum(units.ramp_up[c.unit_indices]) for c in clusters]
-        rd=[minimum(units.ramp_down[c.unit_indices]) for c in clusters]
-        sr=[minimum(units.shut_up[c.unit_indices]) for c in clusters]
-        dr=[minimum(units.shut_down[c.unit_indices]) for c in clusters]
+        ru=[minimum(eff_ramps.ramp_up[c.unit_indices]) for c in clusters]
+        rd=[minimum(eff_ramps.ramp_down[c.unit_indices]) for c in clusters]
+        sr=[minimum(eff_ramps.startup_ramp[c.unit_indices]) for c in clusters]
+        dr=[minimum(eff_ramps.shutdown_ramp[c.unit_indices]) for c in clusters]
         block=(pmax .- pmin) ./ 3
         refcost=coeffs.refcost
         slopes=coeffs.eachslope

@@ -136,6 +136,69 @@ function add_generator_power_constraints!(scuc::Model, NT, NG, NS, units)
     return scuc, units_minpower_constr, units_maxpower_constr
 end
 
+"""
+    uc_relax_zero_ramp() -> Bool
+
+Return whether generators with non-positive ramp limits (`ramp_up <= 0` or
+`ramp_down <= 0`, e.g. unspecified MATPOWER ramps) should have their ramp
+constraints relaxed by default instead of freezing output at `p_0`.
+Controlled by `ENV["UC_RELAX_ZERO_RAMP"]` (default: `true`).
+"""
+function uc_relax_zero_ramp()
+    if isdefined(@__MODULE__, :uc_env_bool)
+        return uc_env_bool("UC_RELAX_ZERO_RAMP", true)
+    end
+    raw = lowercase(strip(get(ENV, "UC_RELAX_ZERO_RAMP", "")))
+    isempty(raw) && return true
+    return raw in ("1", "true", "yes", "y", "on")
+end
+
+"""
+    uc_effective_ramp_limits(units, NG = length(units.p_max); relax_zero_ramp = uc_relax_zero_ramp())
+
+Return effective `(ramp_up, ramp_down, startup_ramp, shutdown_ramp, relaxed_up, relaxed_down)`
+vectors for `1:NG`. When `relax_zero_ramp` is `true`, any unit with `ramp_up[i] <= 0`
+or `ramp_down[i] <= 0` has that ramp bound relaxed to `max(p_max[i], p_0[i])` so the
+corresponding ramp constraint is non-binding rather than freezing dispatch.
+"""
+function uc_effective_ramp_limits(
+        units,
+        NG::Integer = length(units.p_max);
+        relax_zero_ramp::Bool = uc_relax_zero_ramp()
+)
+    p_max = Float64.(units.p_max[1:NG])
+    p_0 = hasproperty(units, :p_0) ? Float64.(units.p_0[1:NG]) : zeros(Float64, NG)
+    ru = Float64.(units.ramp_up[1:NG])
+    rd = Float64.(units.ramp_down[1:NG])
+    su = hasproperty(units, :startup_ramp) ? Float64.(units.startup_ramp[1:NG]) : Float64.(units.shut_up[1:NG])
+    sd = hasproperty(units, :shutdown_ramp) ? Float64.(units.shutdown_ramp[1:NG]) : Float64.(units.shut_down[1:NG])
+    relaxed_up = 0
+    relaxed_down = 0
+    if relax_zero_ramp
+        for i in 1:NG
+            span = max(p_max[i], p_0[i], 0.0)
+            if ru[i] <= 0.0 && span > 0.0
+                ru[i] = span
+                su[i] = max(su[i], span)
+                relaxed_up += 1
+            end
+            if rd[i] <= 0.0 && span > 0.0
+                rd[i] = span
+                sd[i] = max(sd[i], span)
+                relaxed_down += 1
+            end
+        end
+    end
+    return (
+        ramp_up = ru,
+        ramp_down = rd,
+        startup_ramp = su,
+        shutdown_ramp = sd,
+        relaxed_up = relaxed_up,
+        relaxed_down = relaxed_down
+    )
+end
+
 # Helper function for ramp rate constraints
 function add_ramp_constraints!(scuc::Model, NT, NG, NS, units, onoffinit)
     x = scuc[:x]
@@ -153,13 +216,12 @@ function add_ramp_constraints!(scuc::Model, NT, NG, NS, units, onoffinit)
         nothing
     end
 
-    p_0 = units.p_0
-    ramp_up = units.ramp_up
-    ramp_down = units.ramp_down
-    startup_ramp = units.startup_ramp
-    shutdown_ramp = units.shutdown_ramp
+    eff_ramps = uc_effective_ramp_limits(units, NG)
+    ramp_up = eff_ramps.ramp_up
+    ramp_down = eff_ramps.ramp_down
+    startup_ramp = eff_ramps.startup_ramp
+    shutdown_ramp = eff_ramps.shutdown_ramp
     p_max = units.p_max
-    p_min = units.p_min
 
     units_upramp_constr = @constraint(scuc,
         [s = 1:NS, t = 1:NT],
@@ -188,7 +250,11 @@ function add_ramp_constraints!(scuc::Model, NT, NG, NS, units, onoffinit)
             ramp_violation⁻[(1 + (s - 1) * NG):(s * NG), t]
         end
         ))
-    println("\t constraints: 8) ramp-up/ramp-down constraints\t\t\t\t done")
+    if eff_ramps.relaxed_up > 0 || eff_ramps.relaxed_down > 0
+        println("\t constraints: 8) ramp-up/ramp-down constraints (relaxed zero-ramp: up=$(eff_ramps.relaxed_up), down=$(eff_ramps.relaxed_down))\t done")
+    else
+        println("\t constraints: 8) ramp-up/ramp-down constraints\t\t\t\t done")
+    end
     return scuc, units_upramp_constr, units_downramp_constr
 end
 

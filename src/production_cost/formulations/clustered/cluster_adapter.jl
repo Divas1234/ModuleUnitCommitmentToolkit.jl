@@ -43,12 +43,13 @@ if !isdefined(@__MODULE__, :_PCM_CLUSTERED_ADAPTER_INCLUDED)
 
     function _pcm_physical_units(clusters, units)
         cid=Dict(i=>c.id for c in clusters for i in c.unit_indices)
+        eff_ramps = uc_effective_ramp_limits(units, length(units.index))
         return [begin
                     c=clusters[cid[i]]
                     PhysicalUnitData(;
                         id = i, cluster = c.id, bus = Int(units.locatebus[i]), p_min = Float64(units.p_min[i]),
-                        p_max = Float64(units.p_max[i]), ramp_up = Float64(units.ramp_up[i]), ramp_down = Float64(units.ramp_down[i]),
-                        startup_ramp = Float64(units.shut_up[i]), shutdown_ramp = Float64(units.shut_down[i]), initial_on = units.x_0[i]>0.5,
+                        p_max = Float64(units.p_max[i]), ramp_up = eff_ramps.ramp_up[i], ramp_down = eff_ramps.ramp_down[i],
+                        startup_ramp = eff_ramps.startup_ramp[i], shutdown_ramp = eff_ramps.shutdown_ramp[i], initial_on = units.x_0[i]>0.5,
                         initial_duration = begin
                             on=units.x_0[i]>0.5
                             raw=on ? units.t_0[i] : units.t_1[i]

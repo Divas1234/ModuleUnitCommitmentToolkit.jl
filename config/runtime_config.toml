@@ -16,6 +16,8 @@ BOUNDARY_SHOW_PLOTS = false
 CONSIDER_BESS = 0
 # Use DRO scenario probabilities in the extensive-form benchmark when enabled.
 BENCHMARK_UC_USE_DRO = false
+# Relax ramp constraints by default when a unit has zero ramp_up/ramp_down (e.g. MATPOWER).
+UC_RELAX_ZERO_RAMP = true
 
 [model]
 # These fields map one-to-one to the `config` struct in src/input_data.
@@ -45,6 +47,9 @@ MODEL_CONSIDER_MULTI_CUTS = 1
 # validity checks; benchmark scripts can override these values for larger runs.
 BENDERS_SCENARIO_LIMIT = 2
 BENDERS_MAX_ITERATIONS = 300
+BENDERS_ENABLE_PRESOLVE = true
+BENDERS_PRESOLVE_MAX_ITERATIONS = 25
+BENDERS_ENABLE_WARM_START = true
 BENDERS_VERBOSE_CUTS = false
 # Jensen cuts are optional strengthening cuts and should be enabled only after
 # the base multi-cut flow is known to be stable for the target case.
