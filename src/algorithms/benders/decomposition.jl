@@ -48,7 +48,8 @@ function multiple_benders_decomposition_scuc(
         ;
         jensen_subproblem_struct = nothing,
         jensen_subproblem_groups = nothing,
-        units = nothing
+        units = nothing,
+        data = nothing
 )
 
     # Algorithm tolerances. `ABSOLUTE_OPTIMIZATION_GAP` defines convergence;
@@ -79,23 +80,28 @@ function multiple_benders_decomposition_scuc(
     println("ITER \t LOWER_bound \t    UPPER_bound   \t GAP")
     println("----------------------------------------------------")
 
-    # Optional McDaniel-Devine LP-relaxation presolve + MIP warm-start.
-    # Because each recourse subproblem is an LP, its value function Q_s(x, u, v, ...)
-    # is convex on [0, 1]^n; dual optimality cuts generated at fractional LP iterates
-    # are globally valid for the MILP master and tighten the initial lower bound.
-    presolve_stats = _presolve_and_warmstart_benders!(
+    # Optional two-stage presolve + warm-start:
+    # 1) Expected-Value (1-scenario mean-wind) MILP presolve -> tight primal incumbent,
+    #    supporting cuts at the optimal neighborhood, and valid global Jensen lower bound.
+    # 2) In-Out stabilized McDaniel-Devine LP-relaxation root cuts + MIP start values.
+    presolve_ub, presolve_incumbent, presolve_stats = _presolve_and_warmstart_benders!(
         scuc_masterproblem,
         batch_scuc_subproblem_dic,
         config_param,
         NG,
         NT,
         NS;
+        data = data,
         max_milp_iterations = MAXIMUM_ITERATIONS,
         jensen_subproblem_struct = jensen_subproblem_struct,
         jensen_subproblem_groups = jensen_subproblem_groups,
         gap_tolerance = ABSOLUTE_OPTIMIZATION_GAP,
         numerical_tolerance = NUMERICAL_TOLERANCE
     )
+    if isfinite(presolve_ub) && presolve_ub < best_upper_bound
+        best_upper_bound = presolve_ub
+        best_incumbent = presolve_incumbent
+    end
 
     for iteration in 1:MAXIMUM_ITERATIONS
         if best_incumbent !== nothing && uc_env_bool("BENDERS_ENABLE_WARM_START", true)
@@ -369,6 +375,101 @@ function _set_master_warm_start!(model::Model, x_val, u_val, v_val; storage_bina
     return nothing
 end
 
+function _build_and_solve_benders_ev_presolve(data)
+    t0 = time()
+    d = data
+    mean_curve = if size(d.winds.scenarios_curve, 1) > 1
+        Matrix{Float64}(mean(d.winds.scenarios_curve; dims = 1))
+    else
+        Matrix{Float64}(d.winds.scenarios_curve)
+    end
+    ev_winds = wind(
+        d.winds.index,
+        d.winds.locatebus,
+        d.winds.p_max,
+        1.0,
+        1,
+        mean_curve,
+        d.winds.Fcmode,
+        d.winds.Kw,
+        d.winds.Rw,
+        d.winds.Mw,
+        d.winds.Dw,
+        d.winds.Tw
+    )
+    gsdf = calculate_gsdf(d.config_param, d.NL, d.units, d.lines, d.loads, d.NG, d.NB, d.ND)
+    refcost, eachslope = linearizationfuelcurve(d.units, d.NG; num_segments = d.config_param.num_segments)
+    onoffinit = calculate_initial_unit_status(d.units, d.NG)
+    contingency_size = define_contingency_size(d.units, d.NG)
+
+    ev_gap = uc_env_float("BENDERS_PRESOLVE_EV_MIP_GAP", 5e-4)
+    ev_time_limit = uc_env_float("BENDERS_PRESOLVE_EV_TIME_LIMIT", 10.0)
+    ev_model = build_uc_model(;
+        options = SolverOptions(mip_gap = ev_gap, time_limit = ev_time_limit, silent = true)
+    )
+    define_decision_variables!(
+        ev_model, d.NT, d.NG, d.ND, d.NC, d.ND2, Int64(1), d.NW, d.config_param
+    )
+    # Mirror Benders subproblem reserve/ramp slacks so the EV MILP lower bound is
+    # mathematically valid even when a Benders subproblem activates slack variables.
+    @variable(ev_model, reserve_shortage⁺[1:1, 1:d.NT] >= 0)
+    @variable(ev_model, reserve_shortage⁻[1:1, 1:d.NT] >= 0)
+    @variable(ev_model, ramp_violation⁺[1:d.NG, 1:d.NT] >= 0)
+    @variable(ev_model, ramp_violation⁻[1:d.NG, 1:d.NT] >= 0)
+
+    c0 = d.config_param.coal_price
+    load_penalty = uc_load_curtailment_penalty(d.config_param)
+    wind_penalty = uc_wind_curtailment_penalty(d.config_param)
+    slack_penalty = max(load_penalty / 100, c0 * 1.0)
+    rho = 2 * c0
+    x = ev_model[:x]
+    su0 = ev_model[:su₀]
+    sd0 = ev_model[:sd₀]
+    pgk = ev_model[:pgₖ]
+    srp = ev_model[:sr⁺]
+    srn = ev_model[:sr⁻]
+    dpd = ev_model[:Δpd]
+    dpw = ev_model[:Δpw]
+    @objective(ev_model, Min,
+        sum(su0[i, t] + sd0[i, t] for i in 1:d.NG, t in 1:d.NT) +
+        c0 * (
+            sum(pgk[i, t, k] * eachslope[k, i] for i in 1:d.NG, t in 1:d.NT, k in axes(pgk, 3)) +
+            sum(x[i, t] * refcost[i, 1] for i in 1:d.NG, t in 1:d.NT) +
+            sum(rho * (srp[i, t] + srn[i, t]) for i in 1:d.NG, t in 1:d.NT)
+        ) +
+        slack_penalty * sum(reserve_shortage⁺[1, t] + reserve_shortage⁻[1, t] for t in 1:d.NT) +
+        slack_penalty * sum(ramp_violation⁺[i, t] + ramp_violation⁻[i, t] for i in 1:d.NG, t in 1:d.NT) +
+        (d.ND > 0 ? load_penalty * sum(dpd[idx, t] for idx in 1:d.ND, t in 1:d.NT) : 0.0) +
+        (d.NW > 0 ? wind_penalty * sum(dpw[idx, t] for idx in 1:d.NW, t in 1:d.NT) : 0.0)
+    )
+    apply_scuc_constraints!(
+        ev_model, d.NT, d.NB, d.NL, d.NG, d.ND, d.NC, d.ND2, Int64(1), d.NW,
+        d.units, d.loads, ev_winds, d.lines, d.data_centers, d.psses, d.config_param,
+        onoffinit, gsdf, contingency_size
+    )
+    optimize!(ev_model)
+    uc_has_feasible_solution(ev_model) || return nothing
+
+    x_ev = clamp.(round.(Float64.(value.(x))), 0.0, 1.0)
+    u_ev = clamp.(round.(Float64.(value.(ev_model[:u]))), 0.0, 1.0)
+    v_ev = clamp.(round.(Float64.(value.(ev_model[:v]))), 0.0, 1.0)
+    first_stage_cost = Float64(sum(value.(su0)) + sum(value.(sd0)))
+    ev_bound = try
+        Float64(objective_bound(ev_model))
+    catch
+        NaN
+    end
+    return (
+        x = x_ev,
+        u = u_ev,
+        v = v_ev,
+        first_stage_cost = first_stage_cost,
+        lower_bound = ev_bound,
+        objective = Float64(objective_value(ev_model)),
+        elapsed_seconds = time() - t0
+    )
+end
+
 function _presolve_and_warmstart_benders!(
         scuc_masterproblem::Model,
         batch_scuc_subproblem_dic::OrderedDict{Int64, SCUC_Model},
@@ -376,6 +477,7 @@ function _presolve_and_warmstart_benders!(
         NG::Int64,
         NT::Int64,
         NS::Int64;
+        data = nothing,
         max_milp_iterations::Int64 = 100,
         jensen_subproblem_struct = nothing,
         jensen_subproblem_groups = nothing,
@@ -384,20 +486,26 @@ function _presolve_and_warmstart_benders!(
 )
     presolve_enabled = uc_env_bool("BENDERS_ENABLE_PRESOLVE", true)
     warm_start_enabled = uc_env_bool("BENDERS_ENABLE_WARM_START", true)
-    presolve_max_iters = max(0, uc_env_int("BENDERS_PRESOLVE_MAX_ITERATIONS", 25))
+    presolve_max_iters = max(0, uc_env_int("BENDERS_PRESOLVE_MAX_ITERATIONS", 15))
     if !presolve_enabled || presolve_max_iters == 0
         return (
-            enabled = false,
-            warm_start_enabled = warm_start_enabled,
-            iterations = 0,
-            cuts_added = 0,
-            jensen_cuts_added = 0,
-            lp_lower_bound = NaN,
-            lp_upper_bound = NaN,
-            elapsed_seconds = 0.0
+            Inf,
+            nothing,
+            (
+                enabled = false,
+                warm_start_enabled = warm_start_enabled,
+                ev_presolve = false,
+                iterations = 0,
+                cuts_added = 0,
+                jensen_cuts_added = 0,
+                ev_lower_bound = NaN,
+                ev_upper_bound = Inf,
+                lp_lower_bound = NaN,
+                lp_upper_bound = NaN,
+                elapsed_seconds = 0.0
+            )
         )
     end
-    # Keep smoke tests (BENDERS_MAX_ITERATIONS <= 2) fast while still seeding cuts.
     effective_max_iters = max_milp_iterations <= 2 ? min(presolve_max_iters, 5) : presolve_max_iters
     cut_tol = parse(Float64, get(ENV, "BENDERS_CUT_VIOLATION_TOL", "1e-5"))
     t0 = time()
@@ -406,11 +514,81 @@ function _presolve_and_warmstart_benders!(
     lp_iters = 0
     best_lp_lb = -Inf
     best_lp_ub = Inf
+    ev_ub = Inf
+    ev_lb = NaN
+    ev_incumbent = nothing
+    x_center = nothing
+    u_center = nothing
+    v_center = nothing
     last_x = nothing
     last_u = nothing
     last_v = nothing
     last_storage = nothing
+    has_bess_master = has_master_storage_binary_variables(scuc_masterproblem)
 
+    # --- Phase 1: Expected-Value (1-scenario mean-wind) MILP presolve ---
+    # Produces an immediate near-optimal primal incumbent, cuts at the optimal
+    # region, a stabilization center for In-Out LP cuts, and (when recourse is
+    # a pure LP) an airtight global Jensen lower bound on the master objective.
+    if warm_start_enabled && data !== nothing && !has_bess_master
+        ev = try
+            _build_and_solve_benders_ev_presolve(data)
+        catch err
+            @debug "Benders EV presolve skipped due to error" err
+            nothing
+        end
+        if ev !== nothing
+            x_center, u_center, v_center = ev.x, ev.u, ev.v
+            ev_lb = ev.lower_bound
+            ret_ev = if config_param.consider_multi_cuts == 1
+                batch_solve_subproblem_with_feasibility_cut(
+                    batch_scuc_subproblem_dic, ev.x, ev.u, ev.v, NG, NT, NS
+                )
+            else
+                batch_solve_subproblem_with_feasibility_cut(
+                    batch_scuc_subproblem_dic, ev.x, ev.u, ev.v, NG, NT
+                )
+            end
+            if all(ret.is_feasible for ret in values(ret_ev))
+                ev_ub = ev.first_stage_cost + sum(Float64(ret.θ) for ret in values(ret_ev))
+                ev_incumbent = (
+                    x = copy(ev.x),
+                    u = copy(ev.u),
+                    v = copy(ev.v),
+                    storage = nothing,
+                    θ = Dict(s => ret.θ for (s, ret) in ret_ev)
+                )
+                iter_ev = (ev.x, ev.u, ev.v)
+                for (s, ret) in ret_ev
+                    all(isfinite, ret.ray_x) && all(isfinite, ret.ray_u) && all(isfinite, ret.ray_v) || continue
+                    cut_expr = get_reduced_cost_optimality_cut_expression(
+                        scuc_masterproblem, ret, iter_ev; scenario_id = s)
+                    if config_param.consider_multi_cuts == 1
+                        @constraint(scuc_masterproblem, scuc_masterproblem[:θ][s] >= cut_expr)
+                    else
+                        @constraint(scuc_masterproblem, scuc_masterproblem[:θ] >= cut_expr)
+                    end
+                    cuts_added += 1
+                end
+            end
+            # By Jensen's inequality on convex LP recourse, the mean-scenario MILP
+            # bound is a valid global lower bound on the stochastic objective when
+            # there are no second-stage binaries (no BESS / no DC SOS binaries).
+            if config_param.consider_bess == 0 && config_param.consider_data_center == 0 &&
+               isfinite(ev_lb) && ev_lb > 0.0
+                recourse_sum = config_param.consider_multi_cuts == 1 ?
+                               sum(scuc_masterproblem[:θ][s] for s in 1:NS) : scuc_masterproblem[:θ]
+                su0_m = scuc_masterproblem[:su₀]
+                sd0_m = scuc_masterproblem[:sd₀]
+                @constraint(scuc_masterproblem,
+                    sum(su0_m[i, t] + sd0_m[i, t] for i in 1:NG, t in 1:NT) + recourse_sum >=
+                    ev_lb - 1e-6 * (abs(ev_lb) + 1.0))
+                cuts_added += 1
+            end
+        end
+    end
+
+    # --- Phase 2: In-Out Stabilized McDaniel-Devine LP-Relaxation Presolve ---
     undo_relax = JuMP.relax_integrality(scuc_masterproblem)
     try
         for p_iter in 1:effective_max_iters
@@ -425,69 +603,83 @@ function _presolve_and_warmstart_benders!(
             u_lp = value.(scuc_masterproblem[:u])
             v_lp = value.(scuc_masterproblem[:v])
             storage_lp = get_master_storage_binary_values(scuc_masterproblem)
-            iter_lp = (x_lp, u_lp, v_lp)
+            theta_var = scuc_masterproblem[:θ]
+            theta_vals = theta_var isa AbstractArray ? Float64.(value.(theta_var)) : Float64[Float64(value(theta_var))]
             last_x, last_u, last_v, last_storage = x_lp, u_lp, v_lp, storage_lp
 
-            ret_dic = if config_param.consider_multi_cuts == 1
-                batch_solve_subproblem_with_feasibility_cut(
-                    batch_scuc_subproblem_dic, x_lp, u_lp, v_lp, NG, NT, NS;
-                    storage_binary_values = storage_lp
-                )
-            else
-                batch_solve_subproblem_with_feasibility_cut(
-                    batch_scuc_subproblem_dic, x_lp, u_lp, v_lp, NG, NT;
-                    storage_binary_values = storage_lp
-                )
-            end
-
-            all_feasible = all(ret.is_feasible for ret in values(ret_dic))
-            if all_feasible
-                theta_var = scuc_masterproblem[:θ]
-                theta_est = theta_var isa AbstractArray ? sum(value.(theta_var)) : Float64(value(theta_var))
-                lp_ub = lp_lb - theta_est + sum(Float64(ret.θ) for ret in values(ret_dic))
-                best_lp_ub = min(best_lp_ub, lp_ub)
-            end
-
+            lambdas = (x_center !== nothing && !has_bess_master) ? (0.5, 1.0) : (1.0,)
             iter_cuts = 0
-            if config_param.consider_multi_cuts == 1
-                theta_vals = value.(scuc_masterproblem[:θ])
-                # Evaluate and add Jensen cuts first while the master primal
-                # solution is still cached (adding constraints clears value cache).
-                jensen_refs = if jensen_subproblem_groups !== nothing && !isempty(jensen_subproblem_groups)
-                    add_jensen_cuts_if_violated!(scuc_masterproblem, jensen_subproblem_groups, iter_lp, NG, NT)
+            for λ in lambdas
+                x_s = λ == 1.0 ? x_lp : (λ .* x_lp .+ (1.0 - λ) .* x_center)
+                u_s = λ == 1.0 ? u_lp : (λ .* u_lp .+ (1.0 - λ) .* u_center)
+                v_s = λ == 1.0 ? v_lp : (λ .* v_lp .+ (1.0 - λ) .* v_center)
+                iter_s = (x_s, u_s, v_s)
+
+                ret_dic = if config_param.consider_multi_cuts == 1
+                    batch_solve_subproblem_with_feasibility_cut(
+                        batch_scuc_subproblem_dic, x_s, u_s, v_s, NG, NT, NS;
+                        storage_binary_values = storage_lp
+                    )
                 else
-                    ref = add_jensen_cut_if_violated!(scuc_masterproblem, jensen_subproblem_struct, iter_lp, NG, NT)
-                    ref === nothing ? ConstraintRef[] : ConstraintRef[ref]
+                    batch_solve_subproblem_with_feasibility_cut(
+                        batch_scuc_subproblem_dic, x_s, u_s, v_s, NG, NT;
+                        storage_binary_values = storage_lp
+                    )
                 end
-                jensen_cuts_added += length(jensen_refs)
-                iter_cuts += length(jensen_refs)
-                for (s, ret) in ret_dic
-                    ret.is_feasible == true || continue
-                    all(isfinite, ret.ray_x) && all(isfinite, ret.ray_u) && all(isfinite, ret.ray_v) || continue
-                    if Float64(ret.θ) - Float64(theta_vals[s]) > cut_tol
-                        cut_expr = get_reduced_cost_optimality_cut_expression(
-                            scuc_masterproblem, ret, iter_lp; scenario_id = s)
-                        @constraint(scuc_masterproblem, scuc_masterproblem[:θ][s] >= cut_expr)
-                        iter_cuts += 1
+
+                if λ == 1.0 && all(ret.is_feasible for ret in values(ret_dic))
+                    lp_ub = lp_lb - sum(theta_vals) + sum(Float64(ret.θ) for ret in values(ret_dic))
+                    best_lp_ub = min(best_lp_ub, lp_ub)
+                end
+
+                if config_param.consider_multi_cuts == 1
+                    if λ == 1.0 && iter_cuts == 0
+                        jensen_refs = if jensen_subproblem_groups !== nothing && !isempty(jensen_subproblem_groups)
+                            add_jensen_cuts_if_violated!(scuc_masterproblem, jensen_subproblem_groups, iter_s, NG, NT)
+                        else
+                            ref = add_jensen_cut_if_violated!(scuc_masterproblem, jensen_subproblem_struct, iter_s, NG, NT)
+                            ref === nothing ? ConstraintRef[] : ConstraintRef[ref]
+                        end
+                        jensen_cuts_added += length(jensen_refs)
+                        iter_cuts += length(jensen_refs)
+                    end
+                    for (s, ret) in ret_dic
+                        ret.is_feasible == true || continue
+                        all(isfinite, ret.ray_x) && all(isfinite, ret.ray_u) && all(isfinite, ret.ray_v) || continue
+                        val_at_lp = Float64(ret.θ) +
+                                    sum(ret.ray_x .* (x_lp .- x_s)) +
+                                    sum(ret.ray_u .* (u_lp .- u_s)) +
+                                    sum(ret.ray_v .* (v_lp .- v_s))
+                        if val_at_lp - theta_vals[s] > cut_tol
+                            cut_expr = get_reduced_cost_optimality_cut_expression(
+                                scuc_masterproblem, ret, iter_s; scenario_id = s)
+                            @constraint(scuc_masterproblem, scuc_masterproblem[:θ][s] >= cut_expr)
+                            iter_cuts += 1
+                        end
+                    end
+                else
+                    for (s, ret) in ret_dic
+                        ret.is_feasible == true || continue
+                        all(isfinite, ret.ray_x) && all(isfinite, ret.ray_u) && all(isfinite, ret.ray_v) || continue
+                        val_at_lp = Float64(ret.θ) +
+                                    sum(ret.ray_x .* (x_lp .- x_s)) +
+                                    sum(ret.ray_u .* (u_lp .- u_s)) +
+                                    sum(ret.ray_v .* (v_lp .- v_s))
+                        if val_at_lp - theta_vals[1] > cut_tol
+                            cut_expr = get_reduced_cost_optimality_cut_expression(
+                                scuc_masterproblem, ret, iter_s; scenario_id = s)
+                            @constraint(scuc_masterproblem, scuc_masterproblem[:θ] >= cut_expr)
+                            iter_cuts += 1
+                        end
                     end
                 end
-            else
-                theta_val = Float64(value(scuc_masterproblem[:θ]))
-                for (s, ret) in ret_dic
-                    ret.is_feasible == true || continue
-                    all(isfinite, ret.ray_x) && all(isfinite, ret.ray_u) && all(isfinite, ret.ray_v) || continue
-                    if Float64(ret.θ) - theta_val > cut_tol
-                        cut_expr = get_reduced_cost_optimality_cut_expression(
-                            scuc_masterproblem, ret, iter_lp; scenario_id = s)
-                        @constraint(scuc_masterproblem, scuc_masterproblem[:θ] >= cut_expr)
-                        iter_cuts += 1
-                    end
-                end
+                iter_cuts > 0 && break
             end
             cuts_added += iter_cuts
 
-            lp_gap = if isfinite(best_lp_ub) && isfinite(best_lp_lb)
-                abs(best_lp_ub - best_lp_lb) / (abs(best_lp_ub) + numerical_tolerance)
+            ref_ub = min(best_lp_ub, ev_ub)
+            lp_gap = if isfinite(ref_ub) && isfinite(best_lp_lb)
+                abs(ref_ub - best_lp_lb) / (abs(ref_ub) + numerical_tolerance)
             else
                 Inf
             end
@@ -497,27 +689,45 @@ function _presolve_and_warmstart_benders!(
         undo_relax()
     end
 
-    if warm_start_enabled && last_x !== nothing
-        _set_master_warm_start!(
-            scuc_masterproblem, last_x, last_u, last_v; storage_binary_values = last_storage)
+    # Seed MILP start values from the exact feasible EV incumbent if available,
+    # otherwise from the rounded LP-relaxation iterate.
+    ws_applied = false
+    if warm_start_enabled
+        if ev_incumbent !== nothing
+            _set_master_warm_start!(scuc_masterproblem, ev_incumbent.x, ev_incumbent.u, ev_incumbent.v)
+            ws_applied = true
+        elseif last_x !== nothing
+            _set_master_warm_start!(
+                scuc_masterproblem, last_x, last_u, last_v; storage_binary_values = last_storage)
+            ws_applied = true
+        end
     end
 
     elapsed = time() - t0
-    @printf("Benders LP presolve: %d iters, %d cuts (%d Jensen), LP LB=%.6g, LP UB=%.6g, warm_start=%s (%.3fs)\n",
+    @printf("Benders presolve: EV=%s (LB=%.6g, UB=%.6g), LP=%d iters, %d cuts (%d Jensen), LP_LB=%.6g, warm_start=%s (%.3fs)\n",
+        string(ev_incumbent !== nothing),
+        ev_lb,
+        isfinite(ev_ub) ? ev_ub : NaN,
         lp_iters, cuts_added, jensen_cuts_added,
         isfinite(best_lp_lb) ? best_lp_lb : NaN,
-        isfinite(best_lp_ub) ? best_lp_ub : NaN,
-        string(warm_start_enabled && last_x !== nothing),
+        string(ws_applied),
         elapsed)
     return (
-        enabled = true,
-        warm_start_enabled = warm_start_enabled && last_x !== nothing,
-        iterations = lp_iters,
-        cuts_added = cuts_added,
-        jensen_cuts_added = jensen_cuts_added,
-        lp_lower_bound = best_lp_lb,
-        lp_upper_bound = best_lp_ub,
-        elapsed_seconds = elapsed
+        ev_ub,
+        ev_incumbent,
+        (
+            enabled = true,
+            warm_start_enabled = ws_applied,
+            ev_presolve = ev_incumbent !== nothing,
+            iterations = lp_iters,
+            cuts_added = cuts_added,
+            jensen_cuts_added = jensen_cuts_added,
+            ev_lower_bound = ev_lb,
+            ev_upper_bound = ev_ub,
+            lp_lower_bound = best_lp_lb,
+            lp_upper_bound = best_lp_ub,
+            elapsed_seconds = elapsed
+        )
     )
 end
 

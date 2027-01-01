@@ -112,6 +112,7 @@ else
         winds, config_param, NG, NT, NW, ND, NL;
         jensen_subproblem_struct = jensen_subproblem_struct,
         jensen_subproblem_groups = jensen_subproblem_groups,
-        units = units
+        units = units,
+        data = setup.data
     )
 end

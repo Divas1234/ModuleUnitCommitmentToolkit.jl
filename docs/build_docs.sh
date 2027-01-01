@@ -1,11 +1,12 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
 # Build ModuleUnitCommitmentToolkit.jl documentation (Literate.jl + Documenter.jl).
-# Safe to run from any working directory (handles spaces in repository paths).
+# POSIX sh compatible: works with `sh docs/build_docs.sh`, `bash docs/build_docs.sh`,
+# `zsh docs/build_docs.sh`, or `./docs/build_docs.sh` from any working directory.
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+REPO_ROOT=$(CDPATH= cd -- "${SCRIPT_DIR}/.." && pwd)
 DOCS_DIR="${REPO_ROOT}/docs"
 
 EXECUTE_LITERATE="${DOCS_EXECUTE_LITERATE:-false}"
@@ -24,14 +25,14 @@ Build ModuleUnitCommitmentToolkit.jl Literate.jl + Documenter.jl documentation.
 Options:
   --execute      Execute all Literate.jl tutorials and embed solver outputs
   --notebooks    Also generate Jupyter Notebook (.ipynb) files alongside .md
-  --instantiate  Re-run Pkg.develop + Pkg.instantiate for docs/ environment
+  --instantiate  Re-run Pkg.develop + Pkg.instantiate for the docs/ environment
   --open         Open docs/build/index.html in the default browser after build
   --serve        Start a local preview server at http://127.0.0.1:${SERVE_PORT}
   -h, --help     Show this help message
 EOF
 }
 
-while [[ $# -gt 0 ]]; do
+while [ "$#" -gt 0 ]; do
     case "$1" in
         --execute)
             EXECUTE_LITERATE="true"
@@ -67,7 +68,7 @@ done
 
 cd "${REPO_ROOT}"
 
-if [[ "${FORCE_INSTANTIATE}" == "true" || ! -f "${DOCS_DIR}/Manifest.toml" ]]; then
+if [ "${FORCE_INSTANTIATE}" = "true" ] || [ ! -f "${DOCS_DIR}/Manifest.toml" ]; then
     echo "[docs] Initializing docs/ Julia environment..."
     julia --project="${DOCS_DIR}" -e '
         using Pkg
@@ -84,7 +85,7 @@ DOCS_BUILD_NOTEBOOKS="${BUILD_NOTEBOOKS}" \
 INDEX_HTML="${DOCS_DIR}/build/index.html"
 echo "[docs] Build complete: ${INDEX_HTML}"
 
-if [[ "${OPEN_BROWSER}" == "true" ]]; then
+if [ "${OPEN_BROWSER}" = "true" ]; then
     if command -v open >/dev/null 2>&1; then
         open "${INDEX_HTML}"
     elif command -v xdg-open >/dev/null 2>&1; then
@@ -94,7 +95,7 @@ if [[ "${OPEN_BROWSER}" == "true" ]]; then
     fi
 fi
 
-if [[ "${SERVE_LOCAL}" == "true" ]]; then
+if [ "${SERVE_LOCAL}" = "true" ]; then
     echo "[docs] Serving docs at http://127.0.0.1:${SERVE_PORT} (Ctrl+C to stop)..."
     python3 -m http.server "${SERVE_PORT}" --bind 127.0.0.1 --directory "${DOCS_DIR}/build"
 fi

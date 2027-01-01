@@ -65,8 +65,8 @@ Base.@kwdef struct PCMConfig
         perf = lowercase(strip(String(performance_mode)))
         perf in ("fast", "balanced") ||
             throw(ArgumentError("PCM_PERFORMANCE_MODE must be fast or balanced; got '$performance_mode'"))
-        norm_case = case_name === nothing ? nothing : (isempty(strip(String(case_name))) ? nothing : strip(String(case_name)))
-        norm_dir = strip(String(case_dir))
+        norm_case = case_name === nothing ? nothing : (isempty(strip(String(case_name))) ? nothing : String(strip(String(case_name))))
+        norm_dir = String(strip(String(case_dir)))
         raw_input = Symbol(lowercase(replace(strip(string(input)), '-' => '_')))
         if raw_input === :power_systems
             raw_input = :powersystems
@@ -242,10 +242,10 @@ function load_pcm_powersystems_data(;
     else
         network_constraints ? "1" : "0"
     end
-    resolved_dir = strip(String(case_dir))
+    resolved_dir = String(strip(String(case_dir)))
     resolved_source = isempty(resolved_dir) ? :powersystems : :powersystems_csv
     resolved_category = case_category === nothing ? MatpowerTestSystems : case_category
-    resolved_case = case_name === nothing ? nothing : String(case_name)
+    resolved_case = case_name === nothing ? nothing : String(strip(String(case_name)))
 
     data = withenv("MODEL_IS_NETWORK_CON" => net_flag) do
         return load_uc_data(;

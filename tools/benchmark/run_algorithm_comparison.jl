@@ -222,7 +222,8 @@ function solve_benchmark_benders(; scenario_limit::Int64 = 20)
         NG, NT, NW, ND, NL;
         jensen_subproblem_struct = jensen_subproblem_struct,
         jensen_subproblem_groups = jensen_subproblem_groups,
-        units = units
+        units = units,
+        data = setup.data
     )
 
     data = benders_data_tuple_to_namedtuple(

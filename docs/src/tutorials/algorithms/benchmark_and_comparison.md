@@ -6,10 +6,10 @@ EditURL = "benchmark_and_comparison.jl"
 
 在评估分解算法（强化 Benders、C&CG）的正确性与加速效果前，首要步骤是构建同数据、同惩罚口径的**扩展型基准 (Benchmark)** 对照组。本教程演示如何通过 `solve_uc` 一键对比 `:benchmark`、`:benders` 与 `:ccg`。
 
-```julia
+````julia
 using ModuleUnitCommitmentToolkit
 using DataFrames
-```
+````
 
 ## 1. 扩展型基准 (`:benchmark`) 简介
 
@@ -26,7 +26,7 @@ using DataFrames
 
 保持完全相同的 `input`、`scenario_limit`、`solver_options` 与 `calibration`，仅轮换 `algorithm ∈ (:benchmark, :benders, :ccg)`：
 
-```julia
+````julia
 shared_calibration = (
     MODEL_IS_NETWORK_CON = true,
     MODEL_CONSIDER_BESS = false,
@@ -66,13 +66,26 @@ end
 
 compare_df = DataFrame(rows)
 println(compare_df)
-```
+````
+
+````
+[ Info: Generating batch subproblems for multi-cut scenarios
+[ Info: Batch subproblem dictionary successfully created with 2 independent entries.
+3×6 DataFrame
+ Row │ algorithm  status              objective  lower_bound  gap          runtime_s
+     │ Symbol     String              Float64    Float64      Float64      Float64
+─────┼───────────────────────────────────────────────────────────────────────────────
+   1 │ benchmark  OPTIMAL             1.0066e6     1.0066e6   0.0             17.175
+   2 │ benders    maximum_iterations  1.00683e6    1.00227e6  0.00453044      14.4
+   3 │ ccg        converged           1.0066e6     1.0066e6   1.15652e-16      5.355
+
+````
 
 ## 3. 校验三算法最优目标值一致性
 
 在无 DRO 的有限场景设定下，三个算法的目标函数值应在数值容差内严格一致：
 
-```julia
+````julia
 bench_obj = compare_df.objective[compare_df.algorithm .== :benchmark][1]
 for row in eachrow(compare_df)
     if row.objective !== nothing && bench_obj !== nothing
@@ -80,7 +93,14 @@ for row in eachrow(compare_df)
         println(rpad(String(row.algorithm), 12), " 相对基准偏差 = ", round(rel_err_pct; digits = 5), "%")
     end
 end
-```
+````
+
+````
+benchmark    相对基准偏差 = 0.0%
+benders      相对基准偏差 = 0.02274%
+ccg          相对基准偏差 = 0.0%
+
+````
 
 ## 4. 配套命令行批量对比脚本
 
