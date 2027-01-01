@@ -44,7 +44,11 @@ function execute_adaptive_overlap_pcm(
     perf = cfg.performance_mode
 
     project_root = normpath(joinpath(@__DIR__, "..", "..", "..", ".."))
-    data_file = cfg.data_file !== nothing ? String(cfg.data_file) : unit_commitment_data_file()
+    data_file = if cfg.input === :excel
+        cfg.data_file !== nothing ? String(cfg.data_file) : unit_commitment_data_file()
+    else
+        nothing
+    end
 
     env_overrides = Pair{String, String}[
         "PCM_USE_CLUSTERED_UC" => (is_clustered ? "true" : "false"),
@@ -79,10 +83,14 @@ function execute_adaptive_overlap_pcm(
     return lock(_PCM_ADAPTIVE_ENV_LOCK) do
         withenv(env_overrides...) do
         Random.seed!(cfg.random_seed)
-        d = load_pcm_excel_data(; data_file = data_file, network_constraints = cfg.network_constraints)
+        d = load_pcm_data(cfg; horizon = max(24, policy.window_hours))
         apply_pcm_load_profile!(d.loads, cfg.load_profile)
 
-        winds, NW = genscenario(d.WindsFreqParam, 0; scenario_limit = 1)
+        winds, NW = if hasproperty(d, :winds) && d.winds !== nothing
+            (d.winds, length(d.winds.index))
+        else
+            genscenario(d.WindsFreqParam, 0; scenario_limit = 1)
+        end
         scenarios_prob = 1.0 / max(1, winds.scenarios_nums)
 
         exec_NT = policy.window_hours
@@ -117,8 +125,13 @@ function execute_adaptive_overlap_pcm(
         catch
             get(ENV, "PCM_SOLVER", "unknown")
         end
+        cache_input_id = if cfg.input === :excel
+            abspath(get(ENV, "MODULE_UC_DATA_FILE", something(data_file, "")))
+        else
+            hasproperty(d, :source_id) ? String(d.source_id) : "powersystems://custom"
+        end
         training_metadata = AdaptiveOverlapTrainingCache.build_case_metadata(;
-            input_file = abspath(get(ENV, "MODULE_UC_DATA_FILE", "")),
+            input_file = cache_input_id,
             load_profile = cfg.load_profile,
             solver = solver_name,
             network_constraints = string(d.config_param.is_network_con),

@@ -36,6 +36,9 @@ function array_sha256(array)
 end
 
 function _file_sha256(path::AbstractString)
+    if startswith(path, "powersystems://")
+        return bytes2hex(sha256(codeunits(String(path))))
+    end
     isfile(path) || throw(ArgumentError("Training-cache input file not found: $path"))
     return bytes2hex(sha256(read(path)))
 end

@@ -45,16 +45,45 @@ Base.@kwdef struct PCMConfig
     data_file::Union{Nothing, String} = let f = strip(get(ENV, "MODULE_UC_DATA_FILE", ""))
         isempty(f) ? nothing : f
     end
+    input::Symbol = Symbol(lowercase(strip(get(ENV, "PCM_INPUT", "excel"))))
+    sys::Any = nothing
+    case_name::Union{Nothing, String} = let c = strip(get(ENV, "PCM_CASE_NAME", ""))
+        isempty(c) ? nothing : c
+    end
+    case_category::Any = nothing
+    case_dir::String = strip(get(ENV, "PCM_CASE_DIR", ""))
+    frequency_parameters::Any = nothing
+    data_centers::Any = NamedTuple[]
 
     function PCMConfig(
-            window_hours, intervals, load_profile, performance_mode, network_constraints, random_seed, data_file)
+            window_hours, intervals, load_profile, performance_mode, network_constraints, random_seed, data_file,
+            input = :excel, sys = nothing, case_name = nothing, case_category = nothing,
+            case_dir = "", frequency_parameters = nothing, data_centers = NamedTuple[]
+    )
         window_hours > 0 || throw(ArgumentError("PCMConfig.window_hours must be positive; got $window_hours"))
         intervals > 0 || throw(ArgumentError("PCMConfig.intervals must be positive; got $intervals"))
         perf = lowercase(strip(String(performance_mode)))
         perf in ("fast", "balanced") ||
             throw(ArgumentError("PCM_PERFORMANCE_MODE must be fast or balanced; got '$performance_mode'"))
+        norm_case = case_name === nothing ? nothing : (isempty(strip(String(case_name))) ? nothing : strip(String(case_name)))
+        norm_dir = strip(String(case_dir))
+        raw_input = Symbol(lowercase(replace(strip(string(input)), '-' => '_')))
+        if raw_input === :power_systems
+            raw_input = :powersystems
+        end
+        resolved_input = if raw_input === :excel && (sys !== nothing || norm_case !== nothing || !isempty(norm_dir))
+            isempty(norm_dir) ? :powersystems : :powersystems_csv
+        elseif raw_input === :powersystems && !isempty(norm_dir)
+            :powersystems_csv
+        else
+            raw_input
+        end
+        resolved_input in (:excel, :powersystems, :powersystems_csv) || throw(
+            ArgumentError("PCMConfig.input must be :excel, :powersystems, or :powersystems_csv; got '$input'"),
+        )
         return new(window_hours, intervals, lowercase(strip(String(load_profile))),
-            perf, network_constraints, random_seed, data_file)
+            perf, network_constraints, random_seed, data_file === nothing ? nothing : String(data_file),
+            resolved_input, sys, norm_case, case_category, norm_dir, frequency_parameters, data_centers)
     end
 end
 
@@ -179,6 +208,123 @@ function load_pcm_excel_data(;
         NH = NH,
         data_centers = data_centers,
         hydros = hydros,
-        WindsFreqParam = WindsFreqParam
+        WindsFreqParam = WindsFreqParam,
+        winds = nothing,
+        source_id = data_file === nothing ? unit_commitment_data_file() : abspath(String(data_file))
+    )
+end
+
+"""
+    load_pcm_powersystems_data(; sys = nothing, case_name = nothing, case_category = nothing,
+        case_dir = "", horizon = 24, network_constraints = nothing,
+        frequency_parameters = nothing, data_centers = NamedTuple[],
+        data_center_buses = Int[], data_center_pmax = Float64[])
+
+Adapt a native `PowerSystems.System`, a `PowerSystemCaseBuilder` catalog alias
+(e.g. `:ieee6`, `:ieee30`, `:c_sys5_all_components`, `:ieee118`, `:rts_gmlc`),
+or a Sienna CSV case directory into the PCM-ready NamedTuple consumed by
+`execute_fixed_horizon_pcm` and `execute_adaptive_overlap_pcm`.
+"""
+function load_pcm_powersystems_data(;
+        sys = nothing,
+        case_name::Union{Nothing, Symbol, AbstractString} = nothing,
+        case_category = nothing,
+        case_dir::AbstractString = "",
+        horizon::Int = 24,
+        network_constraints::Union{Nothing, Bool} = nothing,
+        frequency_parameters = nothing,
+        data_centers = NamedTuple[],
+        data_center_buses::Vector{Int} = Int[],
+        data_center_pmax::Vector{Float64} = Float64[]
+)
+    net_flag = if network_constraints === nothing
+        get(ENV, "PCM_NETWORK_CONSTRAINTS", "0")
+    else
+        network_constraints ? "1" : "0"
+    end
+    resolved_dir = strip(String(case_dir))
+    resolved_source = isempty(resolved_dir) ? :powersystems : :powersystems_csv
+    resolved_category = case_category === nothing ? MatpowerTestSystems : case_category
+    resolved_case = case_name === nothing ? nothing : String(case_name)
+
+    data = withenv("MODEL_IS_NETWORK_CON" => net_flag) do
+        return load_uc_data(;
+            input = resolved_source,
+            scenario_limit = 1,
+            sys = sys,
+            case_name = resolved_case,
+            case_category = resolved_category,
+            case_dir = resolved_dir,
+            data_center_buses = data_center_buses,
+            data_center_pmax = data_center_pmax,
+            frequency_parameters = frequency_parameters,
+            data_centers = data_centers,
+            horizon = Int64(horizon)
+        )
+    end
+
+    NT = Int64(data.NT)
+    NH = 0
+    hydros = (
+        index = Int64[],
+        locatebus = Int64[],
+        p_min = Float64[],
+        p_max = Float64[],
+        inflow = zeros(Float64, 0, NT)
+    )
+    WindsFreqParam = zeros(Float64, Int(data.NW), 6)
+    if data.NW > 0
+        WindsFreqParam[:, 1] .= Float64.(data.winds.Fcmode)
+        WindsFreqParam[:, 2] .= Float64.(data.winds.Kw)
+        WindsFreqParam[:, 3] .= Float64.(data.winds.Rw)
+        WindsFreqParam[:, 4] .= Float64.(data.winds.Mw)
+        WindsFreqParam[:, 5] .= Float64.(data.winds.Dw)
+        WindsFreqParam[:, 6] .= Float64.(data.winds.Tw)
+    end
+    label = resolved_case !== nothing ? resolved_case :
+            (!isempty(resolved_dir) ? basename(normpath(resolved_dir)) : "custom_system")
+    source_id = "powersystems://$(label)_NB$(data.NB)_NG$(data.NG)_NL$(data.NL)_ND$(data.ND)_NW$(data.NW)_NC$(data.NC)"
+
+    return (
+        config_param = data.config_param,
+        units = data.units,
+        lines = data.lines,
+        loads = data.loads,
+        storages = data.psses,
+        NB = Int64(data.NB),
+        NG = Int64(data.NG),
+        NL = Int64(data.NL),
+        ND = Int64(data.ND),
+        NT = NT,
+        NC = Int64(data.NC),
+        ND2 = Int64(data.ND2),
+        NH = NH,
+        data_centers = data.data_centers,
+        hydros = hydros,
+        WindsFreqParam = WindsFreqParam,
+        winds = data.winds,
+        source_id = source_id
+    )
+end
+
+"""
+    load_pcm_data(cfg::PCMConfig; horizon = cfg.window_hours)
+
+Dispatch PCM data ingestion according to `cfg.input` (`:excel`, `:powersystems`,
+or `:powersystems_csv`), returning a uniform PCM-ready NamedTuple.
+"""
+function load_pcm_data(cfg::PCMConfig; horizon::Int = cfg.window_hours)
+    if cfg.input === :excel
+        return load_pcm_excel_data(; data_file = cfg.data_file, network_constraints = cfg.network_constraints)
+    end
+    return load_pcm_powersystems_data(;
+        sys = cfg.sys,
+        case_name = cfg.case_name,
+        case_category = cfg.case_category,
+        case_dir = cfg.case_dir,
+        horizon = max(1, horizon),
+        network_constraints = cfg.network_constraints,
+        frequency_parameters = cfg.frequency_parameters,
+        data_centers = cfg.data_centers
     )
 end

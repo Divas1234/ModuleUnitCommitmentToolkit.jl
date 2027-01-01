@@ -73,7 +73,9 @@ function main(args = ARGS;
         intervals::Int = SELECTED_INTERVALS,
         window_hours::Int = SELECTED_WINDOW_HOURS,
         load_profile::String = SELECTED_LOAD_PROFILE,
-        performance_mode::String = SELECTED_PERF_MODE
+        performance_mode::String = SELECTED_PERF_MODE,
+        input::Symbol = :excel,
+        case_name::Union{Nothing, String} = nothing
 )
     chosen = method
     interactive = (chosen === :interactive)
@@ -100,6 +102,8 @@ function main(args = ARGS;
                   --window=H                 Window hours per interval (default: $(SELECTED_WINDOW_HOURS))
                   --profile=NAME             Load profile: baseline, smooth, extreme_ramp
                   --performance=MODE         fast or balanced
+                  --input=SOURCE             Input source: excel or powersystems (default: excel)
+                  --case=NAME                PowerSystems catalog alias (e.g. ieee6, ieee30, c_sys5_all_components)
                 """,
             )
             return nothing
@@ -120,6 +124,11 @@ function main(args = ARGS;
             load_profile = split(arg, "="; limit = 2)[2]
         elseif startswith(arg, "--performance=")
             performance_mode = split(arg, "="; limit = 2)[2]
+        elseif startswith(arg, "--input=")
+            input = Symbol(lowercase(strip(split(arg, "="; limit = 2)[2])))
+        elseif startswith(arg, "--case=")
+            case_name = strip(split(arg, "="; limit = 2)[2])
+            input === :excel && (input = :powersystems)
         elseif !startswith(arg, "-")
             chosen = get(_MENU_CHOICES, arg, Symbol(lowercase(arg)))
         else
@@ -135,7 +144,9 @@ function main(args = ARGS;
         window_hours = window_hours,
         intervals = intervals,
         load_profile = load_profile,
-        performance_mode = performance_mode
+        performance_mode = performance_mode,
+        input = input,
+        case_name = case_name
     )
 
     out_dir = joinpath(normpath(joinpath(@__DIR__, "..", "..")), "output", "pcm_comparison")

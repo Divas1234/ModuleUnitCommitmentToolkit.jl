@@ -79,7 +79,34 @@ function multiple_benders_decomposition_scuc(
     println("ITER \t LOWER_bound \t    UPPER_bound   \t GAP")
     println("----------------------------------------------------")
 
+    # Optional McDaniel-Devine LP-relaxation presolve + MIP warm-start.
+    # Because each recourse subproblem is an LP, its value function Q_s(x, u, v, ...)
+    # is convex on [0, 1]^n; dual optimality cuts generated at fractional LP iterates
+    # are globally valid for the MILP master and tighten the initial lower bound.
+    presolve_stats = _presolve_and_warmstart_benders!(
+        scuc_masterproblem,
+        batch_scuc_subproblem_dic,
+        config_param,
+        NG,
+        NT,
+        NS;
+        max_milp_iterations = MAXIMUM_ITERATIONS,
+        jensen_subproblem_struct = jensen_subproblem_struct,
+        jensen_subproblem_groups = jensen_subproblem_groups,
+        gap_tolerance = ABSOLUTE_OPTIMIZATION_GAP,
+        numerical_tolerance = NUMERICAL_TOLERANCE
+    )
+
     for iteration in 1:MAXIMUM_ITERATIONS
+        if best_incumbent !== nothing && uc_env_bool("BENDERS_ENABLE_WARM_START", true)
+            _set_master_warm_start!(
+                scuc_masterproblem,
+                best_incumbent.x,
+                best_incumbent.u,
+                best_incumbent.v;
+                storage_binary_values = best_incumbent.storage
+            )
+        end
         optimize!(scuc_masterproblem)
 
         uc_require_feasible_solution!(scuc_masterproblem; context = "Benders master")
@@ -307,7 +334,190 @@ function multiple_benders_decomposition_scuc(
         lower_bound = best_lower_bound,
         gap = final_gap,
         iterations = length(history),
-        incumbent = best_incumbent
+        incumbent = best_incumbent,
+        presolve = presolve_stats
+    )
+end
+
+function _set_master_warm_start!(model::Model, x_val, u_val, v_val; storage_binary_values = nothing)
+    obj_dict = JuMP.object_dictionary(model)
+    for (sym, vals) in ((:x, x_val), (:u, u_val), (:v, v_val))
+        haskey(obj_dict, sym) || continue
+        vars = model[sym]
+        size(vars) == size(vals) || continue
+        for i in eachindex(vars)
+            v = Float64(vals[i])
+            isfinite(v) && set_start_value(vars[i], clamp(round(v), 0.0, 1.0))
+        end
+    end
+    if storage_binary_values !== nothing && has_master_storage_binary_variables(model)
+        for (sym, vals) in (
+            (:κ⁺, storage_binary_values.charge),
+            (:κ⁻, storage_binary_values.discharge),
+            (:α, storage_binary_values.start),
+            (:β, storage_binary_values.stop)
+        )
+            haskey(obj_dict, sym) || continue
+            vars = model[sym]
+            size(vars) == size(vals) || continue
+            for i in eachindex(vars)
+                v = Float64(vals[i])
+                isfinite(v) && set_start_value(vars[i], clamp(round(v), 0.0, 1.0))
+            end
+        end
+    end
+    return nothing
+end
+
+function _presolve_and_warmstart_benders!(
+        scuc_masterproblem::Model,
+        batch_scuc_subproblem_dic::OrderedDict{Int64, SCUC_Model},
+        config_param::config,
+        NG::Int64,
+        NT::Int64,
+        NS::Int64;
+        max_milp_iterations::Int64 = 100,
+        jensen_subproblem_struct = nothing,
+        jensen_subproblem_groups = nothing,
+        gap_tolerance::Float64 = 1e-3,
+        numerical_tolerance::Float64 = 1e-6
+)
+    presolve_enabled = uc_env_bool("BENDERS_ENABLE_PRESOLVE", true)
+    warm_start_enabled = uc_env_bool("BENDERS_ENABLE_WARM_START", true)
+    presolve_max_iters = max(0, uc_env_int("BENDERS_PRESOLVE_MAX_ITERATIONS", 25))
+    if !presolve_enabled || presolve_max_iters == 0
+        return (
+            enabled = false,
+            warm_start_enabled = warm_start_enabled,
+            iterations = 0,
+            cuts_added = 0,
+            jensen_cuts_added = 0,
+            lp_lower_bound = NaN,
+            lp_upper_bound = NaN,
+            elapsed_seconds = 0.0
+        )
+    end
+    # Keep smoke tests (BENDERS_MAX_ITERATIONS <= 2) fast while still seeding cuts.
+    effective_max_iters = max_milp_iterations <= 2 ? min(presolve_max_iters, 5) : presolve_max_iters
+    cut_tol = parse(Float64, get(ENV, "BENDERS_CUT_VIOLATION_TOL", "1e-5"))
+    t0 = time()
+    cuts_added = 0
+    jensen_cuts_added = 0
+    lp_iters = 0
+    best_lp_lb = -Inf
+    best_lp_ub = Inf
+    last_x = nothing
+    last_u = nothing
+    last_v = nothing
+    last_storage = nothing
+
+    undo_relax = JuMP.relax_integrality(scuc_masterproblem)
+    try
+        for p_iter in 1:effective_max_iters
+            optimize!(scuc_masterproblem)
+            uc_has_feasible_solution(scuc_masterproblem) || break
+
+            lp_iters = p_iter
+            lp_lb = Float64(objective_value(scuc_masterproblem))
+            best_lp_lb = max(best_lp_lb, lp_lb)
+
+            x_lp = value.(scuc_masterproblem[:x])
+            u_lp = value.(scuc_masterproblem[:u])
+            v_lp = value.(scuc_masterproblem[:v])
+            storage_lp = get_master_storage_binary_values(scuc_masterproblem)
+            iter_lp = (x_lp, u_lp, v_lp)
+            last_x, last_u, last_v, last_storage = x_lp, u_lp, v_lp, storage_lp
+
+            ret_dic = if config_param.consider_multi_cuts == 1
+                batch_solve_subproblem_with_feasibility_cut(
+                    batch_scuc_subproblem_dic, x_lp, u_lp, v_lp, NG, NT, NS;
+                    storage_binary_values = storage_lp
+                )
+            else
+                batch_solve_subproblem_with_feasibility_cut(
+                    batch_scuc_subproblem_dic, x_lp, u_lp, v_lp, NG, NT;
+                    storage_binary_values = storage_lp
+                )
+            end
+
+            all_feasible = all(ret.is_feasible for ret in values(ret_dic))
+            if all_feasible
+                theta_var = scuc_masterproblem[:θ]
+                theta_est = theta_var isa AbstractArray ? sum(value.(theta_var)) : Float64(value(theta_var))
+                lp_ub = lp_lb - theta_est + sum(Float64(ret.θ) for ret in values(ret_dic))
+                best_lp_ub = min(best_lp_ub, lp_ub)
+            end
+
+            iter_cuts = 0
+            if config_param.consider_multi_cuts == 1
+                theta_vals = value.(scuc_masterproblem[:θ])
+                # Evaluate and add Jensen cuts first while the master primal
+                # solution is still cached (adding constraints clears value cache).
+                jensen_refs = if jensen_subproblem_groups !== nothing && !isempty(jensen_subproblem_groups)
+                    add_jensen_cuts_if_violated!(scuc_masterproblem, jensen_subproblem_groups, iter_lp, NG, NT)
+                else
+                    ref = add_jensen_cut_if_violated!(scuc_masterproblem, jensen_subproblem_struct, iter_lp, NG, NT)
+                    ref === nothing ? ConstraintRef[] : ConstraintRef[ref]
+                end
+                jensen_cuts_added += length(jensen_refs)
+                iter_cuts += length(jensen_refs)
+                for (s, ret) in ret_dic
+                    ret.is_feasible == true || continue
+                    all(isfinite, ret.ray_x) && all(isfinite, ret.ray_u) && all(isfinite, ret.ray_v) || continue
+                    if Float64(ret.θ) - Float64(theta_vals[s]) > cut_tol
+                        cut_expr = get_reduced_cost_optimality_cut_expression(
+                            scuc_masterproblem, ret, iter_lp; scenario_id = s)
+                        @constraint(scuc_masterproblem, scuc_masterproblem[:θ][s] >= cut_expr)
+                        iter_cuts += 1
+                    end
+                end
+            else
+                theta_val = Float64(value(scuc_masterproblem[:θ]))
+                for (s, ret) in ret_dic
+                    ret.is_feasible == true || continue
+                    all(isfinite, ret.ray_x) && all(isfinite, ret.ray_u) && all(isfinite, ret.ray_v) || continue
+                    if Float64(ret.θ) - theta_val > cut_tol
+                        cut_expr = get_reduced_cost_optimality_cut_expression(
+                            scuc_masterproblem, ret, iter_lp; scenario_id = s)
+                        @constraint(scuc_masterproblem, scuc_masterproblem[:θ] >= cut_expr)
+                        iter_cuts += 1
+                    end
+                end
+            end
+            cuts_added += iter_cuts
+
+            lp_gap = if isfinite(best_lp_ub) && isfinite(best_lp_lb)
+                abs(best_lp_ub - best_lp_lb) / (abs(best_lp_ub) + numerical_tolerance)
+            else
+                Inf
+            end
+            (iter_cuts == 0 || lp_gap <= gap_tolerance) && break
+        end
+    finally
+        undo_relax()
+    end
+
+    if warm_start_enabled && last_x !== nothing
+        _set_master_warm_start!(
+            scuc_masterproblem, last_x, last_u, last_v; storage_binary_values = last_storage)
+    end
+
+    elapsed = time() - t0
+    @printf("Benders LP presolve: %d iters, %d cuts (%d Jensen), LP LB=%.6g, LP UB=%.6g, warm_start=%s (%.3fs)\n",
+        lp_iters, cuts_added, jensen_cuts_added,
+        isfinite(best_lp_lb) ? best_lp_lb : NaN,
+        isfinite(best_lp_ub) ? best_lp_ub : NaN,
+        string(warm_start_enabled && last_x !== nothing),
+        elapsed)
+    return (
+        enabled = true,
+        warm_start_enabled = warm_start_enabled && last_x !== nothing,
+        iterations = lp_iters,
+        cuts_added = cuts_added,
+        jensen_cuts_added = jensen_cuts_added,
+        lp_lower_bound = best_lp_lb,
+        lp_upper_bound = best_lp_ub,
+        elapsed_seconds = elapsed
     )
 end
 

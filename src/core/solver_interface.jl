@@ -61,6 +61,13 @@ const _EXTRA_CALIBRATION_KEYS = Set{String}([
     "PCM_SOLVER_TIME_LIMIT_SECONDS",
     "PCM_OVERLAP_MODE",
     "PCM_TRAINING_FORMULATION",
+    "PCM_INPUT",
+    "PCM_CASE_NAME",
+    "PCM_CASE_DIR",
+    "UC_RELAX_ZERO_RAMP",
+    "BENDERS_ENABLE_PRESOLVE",
+    "BENDERS_PRESOLVE_MAX_ITERATIONS",
+    "BENDERS_ENABLE_WARM_START",
     "BENDERS_ENABLE_JENSEN_CUTS",
     "BENDERS_ENABLE_JENSEN_CUT",
     "BENDERS_JENSEN_MAX_GROUPS",
@@ -375,14 +382,27 @@ function _solve_pcm_unified(request::UCSolveRequest)
         :pcm_clustered_adaptive => :clustered_overlap,
         :pcm_integrated => :benchmark
     )
-    cfg = PCMConfig(
-        data_file = if request.input.data_file === nothing
-        (let f = strip(get(ENV, "MODULE_UC_DATA_FILE", ""))
-            isempty(f) ? nothing : f
-        end)
+    in_spec = request.input
+    resolved_data_file = if in_spec.source === :excel
+        if in_spec.data_file === nothing
+            let f = strip(get(ENV, "MODULE_UC_DATA_FILE", ""))
+                isempty(f) ? nothing : f
+            end
+        else
+            String(in_spec.data_file)
+        end
     else
-        String(request.input.data_file)
-    end,
+        nothing
+    end
+    cfg = PCMConfig(
+        data_file = resolved_data_file,
+        input = in_spec.source,
+        sys = in_spec.sys,
+        case_name = in_spec.case_name,
+        case_category = in_spec.case_category,
+        case_dir = in_spec.case_dir,
+        frequency_parameters = in_spec.frequency_parameters,
+        data_centers = in_spec.data_centers
     )
     return run_pcm(method_map[request.algorithm]; cfg = cfg)
 end
