@@ -44,17 +44,27 @@ function sample_and_train_loss_models(
     total_time_avail = min(source_time_avail, execution_hours + max_overlap)
     latest_start = max(1, total_time_avail - exec_NT - max_overlap + 1)
     start_stride = max(1, parse(Int, get(ENV, "PCM_TRAINING_START_STRIDE", "1")))
-    start_time_candidates = if training_mode == "fast_max_overlap"
+    total_load_series = vec(sum(loads.load_curve; dims = 1))
+    is_static_case = (length(total_load_series) <= 1 || std(total_load_series) <= 1e-9) &&
+                     (size(winds.scenarios_curve, 2) <= 1 || std(winds.scenarios_curve) <= 1e-9)
+    start_time_candidates = if is_static_case
+        [1]
+    elseif training_mode == "fast_max_overlap"
         # 大规模工程标定：用四个均匀分布的真实时点覆盖本次执行时域，
         # 避免 1080 机组模型执行完整的逐时笛卡尔扫描。
         unique(round.(Int, range(1, latest_start; length = min(4, latest_start))))
     else
         unique(vcat(collect(1:start_stride:latest_start), latest_start))
     end
-    load_scales = if ml_training && length(start_time_candidates) >= 4
+    load_scales = if is_static_case
+        # Static-load cases (e.g. MATPOWER PowerSystems snapshots) would collapse
+        # to a single feature key under scale=1.0; vary sub-peak scales so L_norm
+        # stays strictly distinct (unclamped in [0, 1]) and meets min_samples = 4.
+        [0.80, 0.88, 0.94, 1.00]
+    elseif ml_training && length(start_time_candidates) >= 4
         [1.0]
     elseif ml_training
-        [0.95, 1.0, 1.05, 1.10]
+        [0.85, 0.92, 0.96, 1.00]
     else
         [0.90, 1.0, 1.10]
     end

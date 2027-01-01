@@ -20,6 +20,11 @@
     @test_throws ArgumentError _calibration_pairs((invalid = [1, 2],))
     @test "MODEL_IS_NETWORK_CON" in known_uc_calibration_keys()
     @test "BENCHMARK_UC_USE_DRO" in known_uc_calibration_keys()
+    @test "UC_RELAX_ZERO_RAMP" in known_uc_calibration_keys()
+    @test "BENDERS_ENABLE_PRESOLVE" in known_uc_calibration_keys()
+    @test "BENDERS_ENABLE_WARM_START" in known_uc_calibration_keys()
+    @test "PCM_INPUT" in known_uc_calibration_keys()
+    @test "PCM_CASE_NAME" in known_uc_calibration_keys()
     @test_throws ArgumentError _calibration_pairs((NONEXISTENT_KEY = 1,); validate_keys = true)
     @test_throws ArgumentError UCSolveRequest(calibration = (MODEL_CONSIDER_WIND = false,))
     err_msg = try

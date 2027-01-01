@@ -6,7 +6,10 @@ GLPK = "60bf3e95-4087-53dc-ae20-288a0d20c6a6"
 JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
 Literate = "98b081ad-f1c9-55d3-8b20-4c87d4299306"
 ModuleUnitCommitmentToolkit = "ac5da903-c047-492f-9e2d-d451e318368d"
-PowerSystems = "bcd98974-b02a-5e2f-9ee0-a103f576e0dd"
+PowerSystems = "bcd98974-b02a-5e2f-9ee0-a103f5c450dd"
+
+[sources]
+ModuleUnitCommitmentToolkit = {path = "/Users/yuanyiping/Documents/GitHub/02 Ongoing/ModuleUnitCommitmentToolkit.jl"}
 
 [compat]
 Documenter = "1"

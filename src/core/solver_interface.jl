@@ -284,7 +284,8 @@ function _solve_benders_unified(request::UCSolveRequest)
         setup.ND,
         setup.NL;
         jensen_subproblem_groups = setup.jensen_groups,
-        units = setup.units
+        units = setup.units,
+        data = setup.data
     )
     if setup.config_param.consider_frequency_control == 1 &&
        frequency_model_mode() in (:hd_region, :hybrid) &&

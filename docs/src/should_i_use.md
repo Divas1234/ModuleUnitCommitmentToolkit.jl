@@ -1,40 +1,36 @@
-# 我应该使用 ModuleUnitCommitmentToolkit.jl 吗？
+# Should you use this toolkit?
 
-类似于 JuMP.jl 文档中的 *Should you use JuMP?*，本页帮助你快速判断 `ModuleUnitCommitmentToolkit.jl` 是否匹配你的科研课题或工程需求。
+Just like JuMP's *Should you use JuMP?* guide, this page clarifies when `ModuleUnitCommitmentToolkit.jl` is the right tool for your research or engineering workflow—and when another package may be a better fit.
 
-## 核心适用场景
+## When ModuleUnitCommitmentToolkit.jl is a strong fit
 
-如果你的工作符合以下任意一项，本工具包可以显著减少你的重复建模工作，并提供可复现的算法基准：
+1. **Apples-to-apples UC algorithm benchmarking**
+   - Switch between `:benchmark` (extensive form), `:benders` (strengthened multi-cut Benders), and `:ccg` (column-and-constraint generation / Wasserstein DRO) over the exact same input dataset, scenario pool, penalty scaling, and structured CSV output schema.
+2. **Frequency-constrained unit commitment for high-renewable grids**
+   - Model conventional synchronous unit dynamics (`H, D, K, F, T, R`) alongside converter/wind virtual inertia and damping (`Fcmode, Kw, Rw, Mw, Dw, Tw`).
+   - Compare legacy three-feature affine nadir fits (`"legacy"`) against pure-MILP **Inertia–Damping Frequency Security Region (H–D FRSR)** linear cuts (`"hd_region"` / `"hybrid"`), including multi-area frequency partitions.
+3. **Coupled BESS/PSS storage and flexible data-center scheduling**
+   - Enforce battery/pumped-storage power limits, ramping, state-of-charge (SoC) dynamics, cycle caps, and Benders storage binary logic cuts.
+   - Attach flexible data-center workloads with linearized frequency-voltage response to network buses.
+4. **Stochastic and Wasserstein distributionally robust optimization**
+   - Evaluate finite-support wind uncertainty under uniform empirical probabilities or worst-case probability distributions inside a Wasserstein ball of configurable radius `CCG_DRO_RADIUS`.
+5. **Long-horizon Production Cost Modeling (PCM) speed-accuracy studies**
+   - Run the orthogonal 2×2 matrix (**Single-Unit vs. Strictly Homogeneous Clustered** × **Fixed Rolling vs. CART Adaptive Overlap**) alongside an integrated full-horizon reference, backed by residence-flow disaggregation and PTDF network dispatch verification.
+6. **Seamless `PowerSystems.jl` integration**
+   - Use curated aliases (`:ieee6`, `:ieee14`, `:ieee24`, `:ieee30`, `:ieee118`, `:c_sys5_all_components`, `:rts_gmlc`, `:activsg2000`, `:activsg10k`) without writing boilerplate matrix adapters.
 
-1. **需要在统一数据与统一口径下对比多种 UC 算法**
-   - 用同一套输入数据（Excel 或 `PowerSystems.jl` 系统）一键切换 `:benchmark`（扩展型基准）、`:benders`（强化多割 Benders）与 `:ccg`（Wasserstein DRO-C&CG），自动保证负荷削减惩罚、弃风惩罚、目标函数口径和结果输出表格完全一致。
-2. **研究高比例新能源电力系统的频率安全约束机组组合**
-   - 需要同时考虑常规机组惯量/阻尼/调速器参数（`H, D, K, F, T, R`）与风电虚拟惯量/虚拟阻尼（`Fcmode, Kw, Rw, Mw, Dw, Tw`）；
-   - 需要对比传统的三特征仿射拟合频率约束 (`"legacy"`) 与基于二阶系统频率响应 (SFR) 解析解构造的纯 MILP **惯量–阻尼频率安全域 (H–D FRSR)** 线性割平面 (`"hd_region"` / `"hybrid"`)，甚至开展多区域分群频率安全评估。
-3. **研究储能 (BESS/PSS) 与柔性数据中心耦合调度**
-   - 需要对储能充放电互斥、爬坡、荷电状态 (SoC) 循环次数限制以及 Benders 主子问题中的储能二元逻辑割进行联合建模；
-   - 需要将具有算力负载与电压/频率响应特性的数据中心挂载至电网节点，考察其对直流潮流与系统调度的影响。
-4. **研究不确定性优化（随机规划与 Wasserstein DRO）**
-   - 需要基于风电场景池进行两阶段随机 SCUC 求解，或引入 Wasserstein 距离模糊集构造最恶劣概率分布，定量分析鲁棒半径 `CCG_DRO_RADIUS` 对调度成本与可靠性的影响。
-5. **开展多日/周/长周期生产成本模拟 (PCM) 加速与精度权衡**
-   - 需要在同一框架下系统对比 **单机 vs 同质机组聚类** 与 **固定滚动窗口 vs CART 自适应交叠窗口** 构成的 2×2 正交实验矩阵，并附带驻留流路径解聚与 PTDF 网络校验。
-6. **希望用标准电力系统生态（PowerSystems.jl）快速验证算法**
-   - 内置 `:ieee6`、`:ieee14`、`:ieee24`、`:ieee30`、`:ieee118`、`:c_sys5_all_components`、`:rts_gmlc` 等算例别名，无需手工拼接底层矩阵即可启动实验。
+## When you may want a different tool
 
-## 什么时候可能需要其他工具？
-
-为了避免选型偏差，以下场景**不属于**本工具包的默认设计目标：
-
-| 你的需求 | 现状与建议 |
+| Requirement | Recommendation |
 | --- | --- |
-| **交流最优潮流 (AC-OPF) / 非线性电压无功优化** | 本工具包网络模型采用基于发电转移分布因子 (GSDF / PTDF) 的**直流潮流 (DC-OPF)**。若需完整 AC-OPF 或二阶锥松弛，建议结合 [PowerModels.jl](https://github.com/lanl-ansi/PowerModels.jl)。 |
-| **电磁暂态 (EMT) 或毫秒级机电暂态仿真** | 本工具包的频率安全模块基于二阶 SFR 准解析物理模型提取 MILP 线性割，用于日前/滚动调度决策而非时域波形仿真。 |
-| **从零学习一般性数学规划语法** | 本工具包面向电力系统机组组合专业领域封装；若想学习通用 LP/MIP/NLP 语法，建议先阅读 [JuMP.jl 官方入门教程](https://jump.dev/JuMP.jl/stable/tutorials/getting_started/getting_started_with_JuMP/)。 |
-| **完全脱离 Julia 生态的纯 Python 项目** | 求解内核全部基于 Julia + JuMP 编写。不过本工具包提供了基于 Python 标准库启动的本地 Web 控制台 (`gui/server.py`)，可在浏览器中配置参数、触发求解与查看结果。 |
+| **Full AC Optimal Power Flow (AC-OPF) / reactive power & voltage optimization** | This toolkit models transmission constraints via GSDF/PTDF **DC-OPF**. For nonlinear AC-OPF or conic relaxations, consider [PowerModels.jl](https://github.com/lanl-ansi/PowerModels.jl). |
+| **Electromagnetic transient (EMT) or sub-second time-domain simulation** | Frequency security constraints are derived from a second-order System Frequency Response (SFR) analytical model for scheduling decisions, not waveform-level EMT simulation. |
+| **Learning general-purpose mathematical optimization from scratch** | Start with the [JuMP.jl Getting Started tutorials](https://jump.dev/JuMP.jl/stable/tutorials/getting_started/getting_started_with_JuMP/) first, then return here for domain-specific UC modeling. |
+| **Pure Python environment with no Julia runtime** | All optimization engines run in Julia/JuMP. However, an optional Python standard-library web dashboard (`gui/server.py`) is provided for browser-based configuration and job execution. |
 
-## 核心设计原则
+## Core design principles
 
-- **单一统一入口**：应用代码优先调用 `solve_uc(...)` 或 `solve_uc(UCSolveRequest(...))`，无需关心底层脚本加载顺序。
-- **无全局状态污染**：通过 `SolverOptions`（基于 `task_local_storage`）与单次请求级 `calibration` 覆写参数，支持多线程并发参数扫描且不污染全局 `ENV`。
-- **求解器无关**：默认支持 Gurobi，同时可无缝切换至开源求解器（如 HiGHS、GLPK）用于测试与轻量化实验。
-- **科研可复现性**：每次求解默认将输入边界、有效配置、迭代历史、成本拆解与调度矩阵导出为结构化 CSV，便于直接绘图或写入论文表格。
+- **Unified entry point**: Application code calls `solve_uc(...)` or `solve_uc(UCSolveRequest(...))` without managing manual `include` ordering.
+- **No global state leakage**: `SolverOptions` uses `task_local_storage` and per-call `calibration` overrides restore `ENV` automatically, enabling safe multi-threaded sweeps.
+- **Solver-agnostic**: Uses Gurobi by default while supporting open-source MOI solvers (HiGHS, GLPK) with automatic fallback for backend-specific attributes.
+- **Reproducible artifacts**: Every run can export input snapshots, effective configuration, iteration history, cost breakdowns, and schedule matrices as numbered CSV tables.

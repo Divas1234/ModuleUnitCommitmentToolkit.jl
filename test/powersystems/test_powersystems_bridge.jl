@@ -68,4 +68,30 @@
         system; overrides = Dict("thermal-1" => (H = 9.9, D = 1.0, K = 2.0, F = 3.0, T = 4.0, R = 5.0)))
     @test freq_override["thermal-1"].H == 9.9
     @test freq_override["thermal-1"].R == 5.0
+
+    # Zero-ramp relaxation defaults to relaxing non-positive ramp limits
+    zero_ramp_units = deepcopy(data.units)
+    zero_ramp_units.ramp_up .= 0.0
+    zero_ramp_units.ramp_down .= 0.0
+    eff_relaxed = uc_effective_ramp_limits(zero_ramp_units, data.NG; relax_zero_ramp = true)
+    eff_strict = uc_effective_ramp_limits(zero_ramp_units, data.NG; relax_zero_ramp = false)
+    @test eff_relaxed.relaxed_up == data.NG
+    @test eff_relaxed.relaxed_down == data.NG
+    @test all(eff_relaxed.ramp_up .>= zero_ramp_units.p_max)
+    @test all(eff_relaxed.ramp_down .>= zero_ramp_units.p_max)
+    @test all(eff_strict.ramp_up .== 0.0)
+    @test all(eff_strict.ramp_down .== 0.0)
+
+    # PowerSystems -> PCM data adapter
+    pcm_cfg = PCMConfig(window_hours = 4, intervals = 2, sys = system)
+    @test pcm_cfg.input === :powersystems
+    pcm_data = load_pcm_data(pcm_cfg; horizon = 4)
+    @test pcm_data.NB == 2
+    @test pcm_data.NG == 1
+    @test pcm_data.NL == 1
+    @test pcm_data.ND == 1
+    @test pcm_data.NT == 4
+    @test pcm_data.NH == 0
+    @test pcm_data.winds !== nothing
+    @test startswith(pcm_data.source_id, "powersystems://")
 end
