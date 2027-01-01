@@ -48,31 +48,39 @@
 
 ## 使用 Literate.jl + Documenter.jl 构建文档
 
-### 1. 初始化文档环境（仅首次需要）
+### 快捷脚本（推荐，支持任意工作目录与带空格路径）
 
 ```bash
+# 快速构建 HTML 文档站（首次运行自动初始化 docs/ 环境）
+./docs/build_docs.sh
+
+# 构建并在浏览器中自动打开
+./docs/build_docs.sh --open
+
+# 构建并启动本地预览服务（http://127.0.0.1:8000，支持站内全文检索）
+./docs/build_docs.sh --serve
+
+# 执行全部 Literate 教程嵌入真实求解输出，并导出 Jupyter Notebook (.ipynb)
+./docs/build_docs.sh --execute --notebooks
+```
+
+### 手动命令
+
+```bash
+# 1. 初始化文档环境（仅首次需要）
 julia --project=docs -e '
     using Pkg
     Pkg.develop(PackageSpec(path = pwd()))
     Pkg.instantiate()
 '
-```
 
-### 2. 快速编译 Markdown 与 HTML 站点（默认不执行求解器）
-
-```bash
+# 2. 快速编译 Markdown 与 HTML 站点（默认不执行求解器）
 julia --project=docs docs/make.jl
-```
 
-### 3. 执行全部 Literate 教程并嵌入真实运行输出（需可用求解器）
-
-```bash
+# 3. 执行全部 Literate 教程并嵌入真实运行输出（需可用求解器）
 DOCS_EXECUTE_LITERATE=true julia --project=docs docs/make.jl
-```
 
-### 4. 同步导出 Jupyter Notebook (`.ipynb`)
-
-```bash
+# 4. 同步导出 Jupyter Notebook (.ipynb)
 DOCS_BUILD_NOTEBOOKS=true julia --project=docs docs/make.jl
 ```
 
