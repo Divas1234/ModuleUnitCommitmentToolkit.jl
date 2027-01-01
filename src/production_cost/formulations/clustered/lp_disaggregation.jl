@@ -22,7 +22,7 @@ end
 Build the deterministic integral residence paths and physical-unit assignment
 shared by the fixed-path LP techniques.
 """
-function _build_stress_fixed_paths(clusters, schedules, initial, units)
+function _build_stress_fixed_paths(clusters, schedules, initial, units; unit_scores = nothing)
     checks = Dict{Int, TrajectoryCheckResult}()
     assigned = Pair{AnonymousUnitPath, Int}[]
     for c in clusters
@@ -38,7 +38,18 @@ function _build_stress_fixed_paths(clusters, schedules, initial, units)
                     affected_clusters = [c.id], affected_periods = [q.conflict_period],
                     suggested_cuts = q.suggested_cuts, message = q.diagnostic_message))
         end
-        mapping = assign_paths_to_physical_units(c, q.paths, units)
+        T_local = length(schedule.commitment)
+        if unit_scores === nothing
+            mapping = assign_paths_to_physical_units(c, q.paths, units)
+        else
+            pref = Dict{Tuple{Int, Int}, Float64}()
+            for p in q.paths, gid in c.unit_indices
+                u_lp = unit_scores[gid]
+                pref[(p.id, gid)] = sum((p.u[t] > 0.5 ? u_lp[t] : 0.0) for t in 1:T_local) -
+                                    sum((p.u[t] < 0.5 ? u_lp[t] : 0.0) for t in 1:T_local)
+            end
+            mapping = assign_paths_to_physical_units(c, q.paths, units; unit_preference = pref)
+        end
         if mapping === nothing
             return (ok = false,
                 checks = checks,
@@ -283,8 +294,14 @@ function solve_lp_relaxed_joint(
     status in (MOI.OPTIMAL, MOI.LOCALLY_SOLVED) ||
         return _stress_failure(:lp_relaxation, "joint LP relaxation status $status")
 
-    # Integral repair/rounding pass using fixed residence paths and dispatch LP.
-    prep = _build_stress_fixed_paths(clusters, schedules, initial, units)
+    # Integral rounding/repair pass. Use the LP solution's unit commitment
+    # probabilities as the assignment preference so the repair rounding is
+    # guided by the relaxation instead of discarding the solved LP.
+    lp_unit_scores = value.(u)
+    lp_objective = objective_value(m)
+    unit_position = Dict(u.id => i for (i, u) in enumerate(units))
+    lp_unit_scores_by_gid = Dict(u.id => lp_unit_scores[unit_position[u.id], :] for u in units)
+    prep = _build_stress_fixed_paths(clusters, schedules, initial, units; unit_scores = lp_unit_scores_by_gid)
     prep.ok || return UnitDisaggregationResult(; feasible = false, diagnostic = true, feedback = prep.feedback)
     result = solve_unit_disaggregation(
         schedules, prep.assigned, units; network_data = network, optimizer = optimizer, tolerance = tolerance)
@@ -297,12 +314,13 @@ function solve_lp_relaxed_joint(
         reserve = result.reserve,
         line_flow = result.line_flow,
         assignment = result.assignment,
+        requires_continuous_redispatch = result.requires_continuous_redispatch,
         feedback = DisaggregationFeedback(; feasible = result.feasible, failure_stage = result.feedback.failure_stage,
             affected_clusters = result.feedback.affected_clusters, affected_periods = result.feedback.affected_periods,
             affected_buses = result.feedback.affected_buses, affected_lines = result.feedback.affected_lines,
             dispatch_deviation = result.feedback.dispatch_deviation, suggested_cuts = result.feedback.suggested_cuts,
             suggested_cluster_splits = result.feedback.suggested_cluster_splits,
-            message = "joint LP relaxation ($(status)) + integral repair: $(result.feedback.message)"))
+            message = "joint LP relaxation ($(status), objective=$(round(lp_objective; sigdigits=6))) + LP-guided integral repair: $(result.feedback.message)"))
 end
 
 """

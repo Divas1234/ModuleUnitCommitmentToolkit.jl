@@ -189,7 +189,10 @@ function multiple_benders_decomposition_scuc(
                 (added_cuts = added_cuts, added_jensen_cuts = length(jensen_cut_refs),
                     added_logic_cuts = length(logic_cut_refs)))
             append!(added_cut_refs, jensen_cut_refs)
-            append!(added_cut_refs, logic_cut_refs)
+            # Only dual-derived cuts (optimality/Jensen) are rollback candidates.
+            # Logic cuts are valid inequalities independent of the dual solution;
+            # deleting them while keeping their masks in `seen_frequency_covers`
+            # would silently lose valid cuts after a rollback.
             last_added_cut_refs = added_cut_refs
             last_ret_dic = (added_cuts > 0 || !isempty(jensen_cut_refs)) ? ret_dic : nothing
             last_iter_value = (added_cuts > 0 || !isempty(jensen_cut_refs)) ? iter_value : nothing
@@ -231,9 +234,11 @@ function add_storage_logic_based_dominance_cuts!(
         binary_tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_LOGIC_BINARY_TOL", "0.5")),
         power_tolerance::Float64 = parse(Float64, get(ENV, "BENDERS_LOGIC_POWER_TOL", "1e-7")))
     # These cuts remove storage mode patterns that were active in binaries but did
-    # not materially dispatch energy. They are dominance cuts, not feasibility
-    # requirements, so they are bounded per iteration and can be disabled by ENV.
-    if get(ENV, "BENDERS_ENABLE_STORAGE_LOGIC_CUTS", "1") == "0" || !has_master_storage_binary_variables(model)
+    # not materially dispatch energy. They are heuristic dominance cuts, not
+    # valid inequalities: when the storage model has transition binaries (α/β)
+    # and cycle limits, an "idle" charge/discharge mode can be required to avoid
+    # an extra transition. Keep them opt-in and bounded per iteration.
+    if get(ENV, "BENDERS_ENABLE_STORAGE_LOGIC_CUTS", "0") == "0" || !has_master_storage_binary_variables(model)
         return ConstraintRef[]
     end
     max_cuts = parse(Int64, get(ENV, "BENDERS_MAX_STORAGE_LOGIC_CUTS_PER_ITERATION", "5"))
@@ -505,7 +510,21 @@ function add_frequency_monotone_logic_cuts!(
     f0_hz = frequency_env_float("FREQUENCY_BASE_HZ", 50.0)
     rocof_limit = frequency_env_float("FREQUENCY_ROCOF_LIMIT_HZ_PER_S", 5.0)
     qss_limit = frequency_env_float("FREQUENCY_QSS_LIMIT_HZ", 5.0)
-    contingency = frequency_contingency_size(units, maximum(units.p_max))
+    # Use the same contingency convention as the master and subproblem frequency
+    # constraints. `define_contingency_size` is the base contingency passed to
+    # `add_frequency_constraints!`; feeding `maximum(units.p_max)` directly here
+    # would generate logic cuts for a 100% contingency and can cut off the true
+    # optimum whenever the model uses the default 30% contingency.
+    base_contingency = if isdefined(@__MODULE__, :define_contingency_size)
+        define_contingency_size(units, NG)
+    else
+        maximum(units.p_max)
+    end
+    contingency = if isdefined(@__MODULE__, :frequency_contingency_size)
+        frequency_contingency_size(units, base_contingency)
+    else
+        base_contingency
+    end
     wind_support = wind_frequency_capacity_support(winds)
     damping_pu = qss_limit / max(f0_hz, eps(Float64))
     rocof_req = max(0.0, contingency * f0_hz / max(rocof_limit, eps(Float64)) - wind_support.inertia)
@@ -743,6 +762,9 @@ function get_upper_lower_bounds(
         scuc_masterproblem::Model, ret_dic::OrderedDict{Int64, Any}, best_upper_bound, best_lower_bound, lower_bound)
     # flag = all(s -> s.is_feasible, ret_dic)
     flag = all(ret.is_feasible for ret in values(ret_dic))
+    # The master objective bound is a valid global lower bound regardless of
+    # whether recourse turned out to be feasible.
+    best_lower_bound = max(best_lower_bound, lower_bound)
 
     if flag == true
         expected_θ = sum(ret.θ for ret in values(ret_dic))
@@ -750,7 +772,6 @@ function get_upper_lower_bounds(
         recourse_estimate = theta_value isa AbstractArray ? sum(value.(theta_value)) : value(theta_value)
         current_upper_bound = objective_value(scuc_masterproblem) - recourse_estimate + expected_θ
         best_upper_bound = min(best_upper_bound, current_upper_bound)
-        best_lower_bound = max(best_lower_bound, lower_bound)
     else
         current_upper_bound = missing
     end

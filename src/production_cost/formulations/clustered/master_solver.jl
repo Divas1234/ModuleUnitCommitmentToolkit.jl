@@ -426,6 +426,11 @@ if !isdefined(@__MODULE__, :_TRUE_CLUSTERED_PCM_SOLVER_INCLUDED)
             println("    Fast disaggregation failed at $(dis.feedback.failure_stage); trying exact cluster-internal certificate",)
             dis=exact_physical_certificate()
         end
+        if dis.feasible && dis.requires_continuous_redispatch && !use_extended_hull
+            return (feasible = false, stage = :physical_disaggregation,
+                message = "bounded commitment repair requires continuous physical redispatch, but PCM_CLUSTER_EXTENDED_HULL is disabled",
+                feedback = dis.feedback, cluster_solution = schedules)
+        end
         if !dis.feasible
             if dis.feedback.failure_stage==:count_trajectory &&
                targeted_refinements<max_targeted_refinements &&

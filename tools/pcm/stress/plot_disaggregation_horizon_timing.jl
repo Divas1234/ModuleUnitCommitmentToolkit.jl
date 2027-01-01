@@ -37,32 +37,8 @@ function sci_theme!()
 end
 
 function ensure_summary_csv(csv_path::AbstractString)
-    isfile(csv_path) && return csv_path
-    mkpath(dirname(csv_path))
-    open(csv_path, "w") do io
-        println(io,
-            "horizon_hours,windows,method,method_label,total_time_sec,mean_window_time_ms,median_window_time_ms,max_window_time_ms,feasible_windows,speedup_vs_lp_fixed_global")
-        rows = [(72, 3, "lp_fixed_global", "fixed global LP", 0.1281, 42.703, 32.745, 65.142, 3, 1.000),
-            (72, 3, "lp_fixed_cluster", "fixed cluster LP", 0.1570, 52.317, 52.406, 54.295, 3, 0.816),
-            (72, 3, "lp_relaxed_joint", "relaxed joint LP", 0.5250, 175.007, 167.202, 191.295, 3, 0.244),
-            (72, 3, "exact_self_balancing", "exact self-balancing", 0.4905, 163.492, 153.959, 184.846, 3, 0.261),
-            (168, 7, "lp_fixed_global", "fixed global LP", 0.2850, 40.709, 32.745, 65.142, 7, 1.000),
-            (168, 7, "lp_fixed_cluster", "fixed cluster LP", 0.4609, 65.842, 54.295, 87.073, 7, 0.618),
-            (168, 7, "lp_relaxed_joint", "relaxed joint LP", 1.1006, 157.233, 154.221, 191.295, 7, 0.259),
-            (168, 7, "exact_self_balancing", "exact self-balancing", 1.1499, 164.275, 153.959, 184.846, 7, 0.248),
-            (720, 30, "lp_fixed_global", "fixed global LP", 1.0335, 34.449, 30.679, 65.142, 30, 1.000),
-            (720, 30, "lp_fixed_cluster", "fixed cluster LP", 1.7307, 57.689, 50.681, 88.459, 30, 0.597),
-            (720, 30, "lp_relaxed_joint", "relaxed joint LP", 4.3790, 145.967, 146.607, 191.295, 30, 0.236),
-            (720, 30, "exact_self_balancing", "exact self-balancing", 4.8217, 160.723, 163.342, 184.846, 30, 0.214),
-            (8760, 365, "lp_fixed_global", "fixed global LP", 12.1679, 33.337, 29.160, 67.565, 365, 1.000),
-            (8760, 365, "lp_fixed_cluster", "fixed cluster LP", 19.6588, 53.860, 48.950, 94.945, 365, 0.619),
-            (8760, 365, "lp_relaxed_joint", "relaxed joint LP", 48.9682, 134.159, 136.323, 191.295, 365, 0.248),
-            (8760, 365, "exact_self_balancing", "exact self-balancing", 55.9210, 153.208, 150.022, 287.344, 365, 0.218)]
-        for r in rows
-            @printf(io, "%d,%d,%s,%s,%.4f,%.3f,%.3f,%.3f,%d,%.3f\n", r[1],
-                r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10])
-        end
-    end
+    isfile(csv_path) ||
+        error("Summary CSV not found: $csv_path. Run tools/pcm/stress/run_disaggregation_stress.jl first; plotting never fabricates benchmark data.")
     return csv_path
 end
 
@@ -149,8 +125,10 @@ end
 
 function plot_fig3_speedup(df::DataFrame, outdir::String)
     x, labels = horizon_xtick(df)
+    speedup_max = maximum(Float64.(df.speedup_vs_lp_fixed_global); init = 1.0)
     p = plot(; xlabel = "Scheduling horizon", ylabel = "Speedup vs global fixed-path LP (×)", xticks = (x, labels),
-        legend = :bottomleft, size = (980, 560), left_margin = 7Plots.mm, bottom_margin = 8Plots.mm, ylims = (0, 1.15))
+        legend = :bottomleft, size = (980, 560), left_margin = 7Plots.mm, bottom_margin = 8Plots.mm,
+        ylims = (0, max(1.15, speedup_max * 1.15)))
     hline!(p, [1.0]; color = :gray, linestyle = :dash, linewidth = 1.2, label = "Baseline = 1.0×")
     for method in METHOD_ORDER
         y = series_for(df, method, :speedup_vs_lp_fixed_global)
@@ -165,21 +143,33 @@ end
 function write_report(df::DataFrame, report_path::AbstractString; figures_dir::AbstractString)
     mkpath(dirname(report_path))
     hs = horizons(df)
+    max_h = maximum(hs)
+    max_df = df[df.horizon_hours .== max_h, :]
+    fastest = max_df[argmin(Float64.(max_df.total_time_sec)), :]
+    all_feasible = all(Int.(df.feasible_windows) .== Int.(df.windows))
+    base_idx = findfirst(String.(max_df.method) .== "lp_fixed_global")
+    ratio_text = if base_idx !== nothing
+        base_t = Float64(max_df[base_idx, :total_time_sec])
+        join(["`$(r.method)` $(round(base_t / max(Float64(r.total_time_sec), eps()); digits = 2))×"
+              for r in eachrow(max_df)], "、")
+    else
+        "无 `lp_fixed_global` 基准"
+    end
     open(report_path, "w") do io
         println(io, "# 解群技术多时间尺度性能对比（梳理）")
         println(io)
-        println(io, "- 数据来源：`docs/benchmarks/stress_disaggregation_horizon_timing.md`（2026-06-16 实测）")
+        println(io, "- 数据来源：所读取的 `summary.csv`（由 `run_disaggregation_stress.jl` 生成）")
         println(io, "- 滚动窗口：24 h 无交叠；时段 = $(join(string.(hs) .* " h", " / "))")
-        println(io, "- 对比方法：`lp_fixed_global` / `lp_fixed_cluster` / `lp_relaxed_joint` / `exact_self_balancing`")
+        println(io, "- 对比方法：$(join(["`$(m)`" for m in sort(unique(String.(df.method)))], " / "))")
         println(io, "- 图件目录：`$(figures_dir)`")
         println(io)
-        println(io, "## 关键结论")
+        println(io, "## 关键结论（由数据动态计算）")
         println(io)
-        println(io, "1. 四种解群技术的累计耗时随总调度时段近似线性增长；8760 h（365 窗）全部可行。")
-        println(io, "2. `lp_fixed_global` 始终最快：8760 h 累计约 12.17 s，适合作为生产快速路径。")
-        println(io, "3. `lp_fixed_cluster` 总耗时约为全局 LP 的 1.6×（8760 h：19.66 / 12.17 ≈ 1.62）。")
-        println(io, "4. `lp_relaxed_joint` 与 `exact_self_balancing` 接近，约为全局 LP 的 4×（8760 h：48.97 s / 55.92 s）。")
-        println(io, "5. 单窗均值耗时基本不随总时段膨胀，说明扩展主要由窗口数量驱动。")
+        println(io, "1. 数据覆盖 $(length(hs)) 个调度时段、$(length(unique(String.(df.method)))) 种解群技术；全部记录的可行窗口比例均为 100%：$(all_feasible ? "是" : "否")。")
+        println(io, "2. 在 $(max_h) h（$(Int(fastest.windows)) 窗）下最快方法为 `$(fastest.method)`，累计耗时 $(round(Float64(fastest.total_time_sec); digits = 4)) s。")
+        println(io, "3. 相对 `lp_fixed_global` 的累计耗时加速比（$(max_h) h）：$(ratio_text)。")
+        mean_fast = Float64(fastest.mean_window_time_ms)
+        println(io, "4. 最快方法的单窗均值耗时为 $(round(mean_fast; digits = 3)) ms；扩展主要随窗口数增加。")
         println(io)
         println(io, "## 汇总表")
         println(io)

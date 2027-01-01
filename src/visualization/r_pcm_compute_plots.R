@@ -298,8 +298,14 @@ save_publication_plot <- function(plot_obj, base_path, formats, width, height, d
 # ------------------------------------------------------------------------------
 stress_disp_scale <- function(df, lang) {
   m <- stress_disp_map(lang)
-  disp_levels <- unname(m[STRESS_ORDER])
-  df$method_disp <- factor(unname(m[df$method]), levels = disp_levels)
+  present <- STRESS_ORDER[STRESS_ORDER %in% unique(as.character(df$method))]
+  unknown <- setdiff(unique(as.character(df$method)), STRESS_ORDER)
+  if (length(unknown) > 0L) {
+    warning("Unknown stress method(s) in summary CSV: ", paste(unknown, collapse = ", "))
+  }
+  disp_for <- function(x) ifelse(x %in% names(m), unname(m[x]), x)
+  df$method_disp <- factor(disp_for(as.character(df$method)),
+                           levels = c(unname(m[present]), unknown))
   df$horizon_label <- factor(df$horizon_label,
                              levels = unique(df$horizon_label[order(df$horizon_hours)]))
   df
@@ -328,8 +334,9 @@ load_stress_data <- function(csv_path, lang) {
   df$throughput_windows_per_sec <- df$windows / pmax(df$total_time_sec, 1e-12)
   df$window_feasibility_pct <- 100.0 * df$feasible_windows / df$windows
 
-  # 线性扩展拟合：total_time_sec ~ windows
-  fit_rows <- lapply(STRESS_ORDER, function(m) {
+  # 线性扩展拟合：total_time_sec ~ windows（仅对数据中实际存在的方法拟合）
+  present_methods <- STRESS_ORDER[STRESS_ORDER %in% unique(df$method)]
+  fit_rows <- lapply(present_methods, function(m) {
     sub <- df[df$method == m, ]
     sub <- sub[order(sub$windows), ]
     if (nrow(sub) >= 2L) {
@@ -473,9 +480,20 @@ build_fig01_total_runtime <- function(df, font_family, lang) {
   end_tbl <- df[df$horizon_hours == max(df$horizon_hours), ]
   y_mul <- c(lp_fixed_global = 1.05, lp_fixed_cluster = 1.05,
              lp_relaxed_joint = 1.70, exact_self_balancing = 0.66)
-  end_tbl$label_y <- end_tbl$total_time_sec * y_mul[end_tbl$method]
+  end_tbl$label_y <- end_tbl$total_time_sec *
+    ifelse(end_tbl$method %in% names(y_mul), y_mul[end_tbl$method], 1.05)
   end_tbl$x_num <- n_h + 0.12
   end_tbl$label <- sprintf("%.2f s", end_tbl$total_time_sec)
+  positive_times <- df$total_time_sec[is.finite(df$total_time_sec) & df$total_time_sec > 0]
+  y_lower <- if (length(positive_times) > 0L) max(min(positive_times) * 0.7, 1e-4) else 0.01
+  y_upper <- max(df$total_time_sec, na.rm = TRUE) * 1.6
+  feas_pct <- 100 * sum(df$feasible_windows, na.rm = TRUE) / max(sum(df$windows, na.rm = TRUE), 1)
+  max_h <- max(df$horizon_hours)
+  sub_txt <- if (identical(lang, "en")) {
+    sprintf("24 h rolling windows, %.1f%% windows feasible; log y-axis; right labels = %d h total", feas_pct, max_h)
+  } else {
+    sprintf("24 h 滚动窗、%.1f%% 窗口可行；对数纵轴；右端标注 %d h 累计耗时", feas_pct, max_h)
+  }
 
   ggplot(df, aes(x = horizon_label, y = total_time_sec, colour = method_disp,
                  shape = method_disp, linetype = method_disp, group = method_disp)) +
@@ -485,18 +503,14 @@ build_fig01_total_runtime <- function(df, font_family, lang) {
               aes(x = x_num, y = label_y, label = label, colour = method_disp),
               inherit.aes = FALSE, hjust = 0, size = 2.75,
               family = font_family, show.legend = FALSE) +
-    scale_y_log10(breaks = c(0.1, 0.3, 1, 3, 10, 30, 100),
-                  labels = c("0.1", "0.3", "1", "3", "10", "30", "100"),
-                  limits = c(0.09, 160)) +
+    scale_y_log10(limits = c(y_lower, y_upper)) +
     annotation_logticks(sides = "l", linewidth = 0.25, colour = "#8A94A6") +
     scale_x_discrete(expand = expansion(add = c(0.45, 1.05))) +
     stress_colour_scale(lang) + stress_shape_scale(lang) + stress_linetype_scale(lang) +
     labs(
-      title = lbl(lang, "四种解群方法的累计耗时随调度时段扩展",
+      title = lbl(lang, "解群方法的累计耗时随调度时段扩展",
                   "Cumulative Disaggregation Runtime across Scheduling Horizons"),
-      subtitle = lbl(lang,
-                     "24 h 滚动窗、100% 窗口可行；对数纵轴；右端标注 8760 h 累计耗时",
-                     "24 h rolling windows, 100% feasible; log y-axis; right labels = 8760 h total"),
+      subtitle = sub_txt,
       x = lbl(lang, "滚动调度总时段（窗口数）", "Total horizon (windows)"),
       y = lbl(lang, "解群总耗时 (s，对数刻度)", "Total disaggregation time (s, log scale)")
     ) +
@@ -508,7 +522,9 @@ build_fig01_total_runtime <- function(df, font_family, lang) {
 # ------------------------------------------------------------------------------
 build_fig02_scaling_fit <- function(df, fit, font_family, lang) {
   m <- stress_disp_map(lang)
-  fit$method_disp <- factor(unname(m[fit$method]), levels = unname(m[STRESS_ORDER]))
+  fit <- fit[is.finite(fit$slope_sec_per_window) & is.finite(fit$intercept_sec), , drop = FALSE]
+  present_levels <- unname(m[unique(as.character(fit$method))])
+  fit$method_disp <- factor(unname(m[fit$method]), levels = present_levels)
 
   x_max <- max(df$windows)
   fit_lines <- do.call(rbind, lapply(seq_len(nrow(fit)), function(i) {
@@ -519,15 +535,15 @@ build_fig02_scaling_fit <- function(df, fit, font_family, lang) {
       total_time_sec = fit$intercept_sec[i] + fit$slope_sec_per_window[i] * xs
     )
   }))
+  y_max <- max(c(df$total_time_sec, fit_lines$total_time_sec), na.rm = TRUE) * 1.18
+  y_min <- min(c(0, fit_lines$total_time_sec), na.rm = TRUE)
 
   ann <- data.frame(
-    x = 4,
-    y = c(52.5, 44.0, 35.5, 27.0),
-    method_disp = factor(unname(m[STRESS_ORDER]), levels = unname(m[STRESS_ORDER])),
+    x = max(1, x_max * 0.02),
+    y = seq(y_max * 0.95, y_max * 0.55, length.out = max(nrow(fit), 1L)),
+    method_disp = fit$method_disp,
     label = sprintf("%s：%.1f ms/窗 · R²=%.6f",
-                    unname(m[STRESS_ORDER]),
-                    fit$slope_ms_per_window[match(STRESS_ORDER, fit$method)],
-                    fit$r_squared[match(STRESS_ORDER, fit$method)])
+                    as.character(fit$method), fit$slope_ms_per_window, fit$r_squared)
   )
 
   ggplot() +
@@ -540,7 +556,7 @@ build_fig02_scaling_fit <- function(df, fit, font_family, lang) {
     geom_text(data = ann,
               aes(x = x, y = y, label = label, colour = method_disp),
               hjust = 0, size = 2.75, family = font_family, show.legend = FALSE) +
-    coord_cartesian(xlim = c(0, x_max * 1.03), ylim = c(0, 57)) +
+    coord_cartesian(xlim = c(0, x_max * 1.03), ylim = c(y_min, y_max)) +
     stress_colour_scale(lang) + stress_shape_scale(lang) +
     labs(
       title = lbl(lang, "解群总耗时与窗口数呈高度线性扩展",
@@ -575,7 +591,8 @@ build_fig03_latency_envelope <- function(df, font_family, lang) {
     scale_colour_manual(values = setNames(unname(STRESS_COLORS[STRESS_ORDER]),
                                           unname(stress_disp_map(lang)[STRESS_ORDER])),
                         guide = "none") +
-    scale_y_continuous(limits = c(0, 335), expand = expansion(mult = c(0, 0.01))) +
+    scale_y_continuous(limits = c(0, max(df$max_window_time_ms, df$mean_window_time_ms, na.rm = TRUE) * 1.15),
+                       expand = expansion(mult = c(0, 0.01))) +
     labs(
       title = lbl(lang, "单窗解群耗时：均值、中位数与最坏执行时间",
                   "Per-Window Disaggregation Latency: Mean, Median and Worst Case"),
@@ -600,7 +617,7 @@ build_fig04_relative_overhead <- function(df, font_family, lang) {
               position = d, vjust = -0.42, size = 2.1,
               family = font_family, colour = "#374151") +
     stress_fill_scale(lang) +
-    coord_cartesian(ylim = c(0, 5.35)) +
+    coord_cartesian(ylim = c(0, max(df$relative_latency, 1, na.rm = TRUE) * 1.15)) +
     labs(
       title = lbl(lang, "解群方法的相对算力开销（以全局固定路径 LP 为基准 1.00×）",
                   "Relative Compute Overhead vs Global Fixed-Path LP (baseline = 1.00x)"),
@@ -696,7 +713,8 @@ build_fig05_runtime_breakdown <- function(bdf, font_family, lang) {
     facet_wrap(~method_disp, nrow = 1) +
     scale_fill_manual(values = setNames(unname(PATH_COLORS[c("fast", "exact")]),
                                         levels(stack_df$path)), drop = FALSE) +
-    scale_y_continuous(limits = c(0, 31.5), expand = expansion(mult = c(0, 0.01))) +
+    scale_y_continuous(limits = c(0, max(bdf$fast_time_sec + bdf$exact_time_sec, na.rm = TRUE) * 1.2),
+                       expand = expansion(mult = c(0, 0.01))) +
     labs(
       title = lbl(lang, "(b) 解群内部耗时构成：快速路径 vs 精确升级",
                   "(b) Disaggregation Subtotal: Fast Path vs Exact Escalation"),
@@ -726,7 +744,8 @@ build_fig06_share_and_path <- function(bdf, font_family, lang) {
               position = d, vjust = -0.42, size = 2.25,
               family = font_family, colour = "#374151") +
     pcm_fill_scale(lang, methods = c("clustered", "clustered_overlap")) +
-    scale_y_continuous(limits = c(0, 1.90), expand = expansion(mult = c(0, 0.01))) +
+    scale_y_continuous(limits = c(0, max(bdf$disagg_share_recomputed_pct, na.rm = TRUE) * 1.2),
+                       expand = expansion(mult = c(0, 0.01))) +
     labs(
       title = lbl(lang, "(a) 解群耗时占 PCM 总耗时的比例",
                   "(a) Disaggregation Share of Total PCM Runtime"),
@@ -761,7 +780,8 @@ build_fig06_share_and_path <- function(bdf, font_family, lang) {
     facet_wrap(~method_disp, nrow = 1) +
     scale_fill_manual(values = setNames(unname(PATH_COLORS[c("fast", "exact")]),
                                         levels(call_df$path)), drop = FALSE) +
-    scale_y_continuous(limits = c(0, 200), expand = expansion(mult = c(0, 0.01))) +
+    scale_y_continuous(limits = c(0, max(call_df$mean_call_ms, na.rm = TRUE) * 1.2),
+                       expand = expansion(mult = c(0, 0.01))) +
     labs(
       title = lbl(lang, "(b) 单次解群校核平均耗时：快/精路径对比",
                   "(b) Mean Per-Call Latency: Fast vs Exact Path"),
@@ -819,7 +839,10 @@ build_fig07_tradeoff <- function(pdf, font_family, lang) {
              hjust = 1, size = 2.75, family = font_family, colour = "#6B7280") +
     pcm_colour_scale(lang, methods = method_ids) +
     pcm_shape_scale(lang, methods = method_ids) +
-    coord_cartesian(xlim = c(1.3, 27.6), ylim = c(0.45, 2.72)) +
+    coord_cartesian(xlim = c(max(0.5, min(pdf$speedup, na.rm = TRUE) * 0.85),
+                             max(pdf$speedup, na.rm = TRUE) * 1.18),
+                    ylim = c(max(0, min(pdf$cost_error_pct, na.rm = TRUE) * 0.85),
+                             max(pdf$cost_error_pct, na.rm = TRUE) * 1.18)) +
     labs(
       title = lbl(lang, "四种 PCM 方法的加速比-成本误差权衡轨迹",
                   "Speedup-Accuracy Trade-off Trajectories of Four PCM Methods"),
@@ -844,7 +867,8 @@ build_fig08_perf_bars <- function(pdf, font_family, lang) {
     geom_text(aes(label = sprintf("%.1f", speedup), group = method_disp),
               position = d, vjust = -0.42, size = 2.05, family = font_family, colour = "#374151") +
     pcm_fill_scale(lang, methods = method_ids) +
-    scale_y_continuous(limits = c(0, 28.5), expand = expansion(mult = c(0, 0.01))) +
+    scale_y_continuous(limits = c(0, max(pdf$speedup, na.rm = TRUE) * 1.2),
+                       expand = expansion(mult = c(0, 0.01))) +
     labs(
       title = lbl(lang, "(a) 相对全域 benchmark 的计算加速比",
                   "(a) Compute Speedup vs Full-Horizon Benchmark"),
@@ -858,7 +882,8 @@ build_fig08_perf_bars <- function(pdf, font_family, lang) {
     geom_text(aes(label = sprintf("%.2f", cost_error_pct), group = method_disp),
               position = d, vjust = -0.42, size = 2.05, family = font_family, colour = "#374151") +
     pcm_fill_scale(lang, methods = method_ids) +
-    scale_y_continuous(limits = c(0, 2.85), expand = expansion(mult = c(0, 0.01))) +
+    scale_y_continuous(limits = c(0, max(pdf$cost_error_pct, na.rm = TRUE) * 1.2),
+                       expand = expansion(mult = c(0, 0.01))) +
     labs(
       title = lbl(lang, "(b) 相对全域 benchmark 的成本误差",
                   "(b) Cost Error vs Full-Horizon Benchmark"),
@@ -913,7 +938,7 @@ build_fig09_overview <- function(sdf, sfit, bdf, pdf, font_family, lang) {
     geom_hline(yintercept = 1.0, linetype = "dashed", linewidth = 0.3, colour = "#6B7280") +
     geom_col(position = d4, width = 0.19) +
     stress_fill_scale(lang) +
-    coord_cartesian(ylim = c(0, 5.1)) +
+    coord_cartesian(ylim = c(0, max(sdf$relative_latency, 1, na.rm = TRUE) * 1.15)) +
     labs(title = lbl(lang, "(b) 相对单窗耗时倍率 (基准=1×)", "(b) Relative per-window latency"),
          x = NULL, y = lbl(lang, "相对倍率 (×)", "Relative (x)")) +
     theme_compute_pub(base_family = font_family) + compact_theme(font_family)
@@ -927,7 +952,8 @@ build_fig09_overview <- function(sdf, sfit, bdf, pdf, font_family, lang) {
     scale_colour_manual(values = setNames(unname(STRESS_COLORS[STRESS_ORDER]),
                                           unname(m_s[STRESS_ORDER])), guide = "none") +
     stress_fill_scale(lang) +
-    scale_y_continuous(limits = c(0, 310), expand = expansion(mult = c(0, 0.01))) +
+    scale_y_continuous(limits = c(0, max(sdf$max_window_time_ms, sdf$mean_window_time_ms, na.rm = TRUE) * 1.15),
+                       expand = expansion(mult = c(0, 0.01))) +
     labs(title = lbl(lang, "(c) 单窗耗时均值与上界", "(c) Per-window latency mean & max"),
          x = NULL, y = lbl(lang, "单窗耗时 (ms)", "Latency (ms)")) +
     theme_compute_pub(base_family = font_family) + compact_theme(font_family)
@@ -960,7 +986,8 @@ build_fig09_overview <- function(sdf, sfit, bdf, pdf, font_family, lang) {
   pe <- ggplot(bdf, aes(x = horizon_label, y = disagg_share_recomputed_pct, fill = method_disp)) +
     geom_col(position = d2b, width = 0.34) +
     pcm_fill_scale(lang, methods = c("clustered", "clustered_overlap")) +
-    scale_y_continuous(limits = c(0, 1.85), expand = expansion(mult = c(0, 0.01))) +
+    scale_y_continuous(limits = c(0, max(bdf$disagg_share_recomputed_pct, na.rm = TRUE) * 1.2),
+                       expand = expansion(mult = c(0, 0.01))) +
     labs(title = lbl(lang, "(e) 解群耗时占 PCM 总耗时比例", "(e) Disaggregation share of PCM runtime"),
          x = NULL, y = lbl(lang, "占比 (%)", "Share (%)")) +
     theme_compute_pub(base_family = font_family) + compact_theme(font_family)
@@ -972,19 +999,27 @@ build_fig09_overview <- function(sdf, sfit, bdf, pdf, font_family, lang) {
     geom_path(linewidth = 0.7) + geom_point(size = 1.9) +
     pcm_colour_scale(lang, methods = method_ids_p) +
     pcm_shape_scale(lang, methods = method_ids_p) +
-    coord_cartesian(xlim = c(1.3, 26.0), ylim = c(0.45, 2.65)) +
+    coord_cartesian(xlim = c(max(0.5, min(pdf$speedup, na.rm = TRUE) * 0.85),
+                             max(pdf$speedup, na.rm = TRUE) * 1.15),
+                    ylim = c(max(0, min(pdf$cost_error_pct, na.rm = TRUE) * 0.85),
+                             max(pdf$cost_error_pct, na.rm = TRUE) * 1.15)) +
     labs(title = lbl(lang, "(f) 加速比-成本误差权衡", "(f) Speedup vs cost error"),
          x = lbl(lang, "加速比 (×)", "Speedup (x)"),
          y = lbl(lang, "成本误差 (%)", "Cost error (%)")) +
     theme_compute_pub(base_family = font_family) + compact_theme(font_family)
 
+  feas_pct_sdf <- 100 * sum(sdf$feasible_windows, na.rm = TRUE) / max(sum(sdf$windows, na.rm = TRUE), 1)
+  h_min <- min(sdf$horizon_hours)
+  h_max <- max(sdf$horizon_hours)
   out <- ((pa | pb | pc) / (pd | pe | pf)) +
     patchwork::plot_annotation(
       title = lbl(lang, "PCM 算力分析总览：解群压力测试与四种 PCM 方法性能-精度对比",
                   "PCM Compute Overview: Disaggregation Stress & Perf-Accuracy of Four PCM Methods"),
       subtitle = lbl(lang,
-                     "数据：stress_disaggregation_20260616/summary.csv 与 pcm_verification_ratios/*.csv | 72–8760 h，24 h 滚动窗，100% 窗口可行",
-                     "Data: stress_disaggregation_20260616/summary.csv and pcm_verification_ratios/*.csv | 72-8760 h, 24 h windows, 100% feasible"),
+                     sprintf("数据：stress 汇总 CSV 与 pcm_verification_ratios/*.csv | %d–%d h，24 h 滚动窗，%.1f%% 窗口可行",
+                             h_min, h_max, feas_pct_sdf),
+                     sprintf("Data: stress summary CSV and pcm_verification_ratios/*.csv | %d-%d h, 24 h windows, %.1f%% feasible",
+                             h_min, h_max, feas_pct_sdf)),
       theme = theme(
         plot.title = element_text(family = font_family, face = "bold", size = 12.5,
                                   color = COLORS_UI$text, hjust = 0.5, margin = margin(b = 3)),

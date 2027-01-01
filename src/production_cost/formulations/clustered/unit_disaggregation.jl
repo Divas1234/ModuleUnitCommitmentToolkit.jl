@@ -146,6 +146,7 @@ Base.@kwdef struct UnitDisaggregationResult
     reserve::Matrix{Float64}=zeros(0, 0)
     line_flow::Matrix{Float64}=zeros(0, 0)
     assignment::Dict{Int, Int}=Dict()
+    requires_continuous_redispatch::Bool=false
     feedback::DisaggregationFeedback=DisaggregationFeedback(feasible = true)
 end
 
@@ -281,13 +282,17 @@ end
 """
 Deterministic maximum bipartite matching; returns path-id => physical-unit-id.
 """
-function assign_paths_to_physical_units(c::ClusterSpec, paths, data, network = nothing)
+function assign_paths_to_physical_units(c::ClusterSpec, paths, data, network = nothing;
+        unit_preference = nothing)
     units=[data[i] for i in c.unit_indices]
     length(units)==length(paths)||throw(ArgumentError("path/unit count mismatch"))
+    preference_score(path_id, unit_id) = unit_preference === nothing ? 0.0 :
+        max(0.0, Float64(get(unit_preference, (path_id, unit_id), 0.0)))
     match=Dict{Int, Int}()
     function aug(pi, seen)
         shutdown_now=!isempty(paths[pi].z) && paths[pi].z[1]==1
         for j in sortperm(units; by = u->(
+            -preference_score(paths[pi].id, u.id),
             u.bus, u.marginal_cost, shutdown_now ? u.initial_power : -u.initial_power, u.id))
             (j in seen||!_compatible(paths[pi], units[j]))&&continue
             push!(seen, j)
@@ -403,12 +408,23 @@ function _solve_unit_disaggregation_impl(
         x isa Pair ? pairs[x.first]=x.second : pairs[x.path]=x.unit
     end
     a=_dispatch(schedules, pairs, units, net, false, optimizer)
-    diagnostic=!a.solved||maximum(a.balance; init = 0.0)>tolerance||maximum(a.line; init = 0.0)>tolerance
-    diagnostic&&(a=_dispatch(schedules, pairs, units, net, true, optimizer))
-    !a.solved&&return UnitDisaggregationResult(; feasible = false,
-        diagnostic = true,
-        feedback = DisaggregationFeedback(;
-            feasible = false, failure_stage = :solver, message = "disaggregation solver status $(a.status)"))
+    if !a.solved
+        b=_dispatch(schedules, pairs, units, net, true, optimizer)
+        b.solved || return UnitDisaggregationResult(; feasible = false, diagnostic = true,
+            feedback = DisaggregationFeedback(; feasible = false, failure_stage = :solver,
+                message = "disaggregation solver status $(a.status) (diagnostic retry: $(b.status))"))
+        a=b
+        diagnostic=true
+    else
+        diagnostic=maximum(a.balance; init = 0.0)>tolerance||maximum(a.line; init = 0.0)>tolerance
+        if diagnostic
+            b=_dispatch(schedules, pairs, units, net, true, optimizer)
+            b.solved || return UnitDisaggregationResult(; feasible = false, diagnostic = true,
+                feedback = DisaggregationFeedback(; feasible = false, failure_stage = :solver,
+                    message = "disaggregation diagnostic solver status $(b.status) (strict status: $(a.status))"))
+            a=b
+        end
+    end
     lines=unique([l for l in axes(a.line, 1), t in axes(a.line, 2) if a.line[l, t]>tolerance])
     periods=unique(vcat([t for t in eachindex(a.balance) if a.balance[t]>tolerance],
         [t for l in axes(a.line, 1), t in axes(a.line, 2) if a.line[l, t]>tolerance],
@@ -522,6 +538,11 @@ function _solve_exact_unit_disaggregation_impl(
         min_down_i=max(1, units[i].min_down)
         @constraint(m, sum(Y[i, k] for k in max(1, t - min_up_i + 1):t)<=U[i, t])
         @constraint(m, sum(Z[i, k] for k in max(1, t - min_down_i + 1):t)<=1-U[i, t])
+        if !_flag(units[i].availability, t, true)
+            @constraint(m, U[i, t]==0)
+        end
+        _flag(units[i].must_run, t, false) && @constraint(m, U[i, t]==1)
+        _flag(units[i].must_off, t, false) && @constraint(m, U[i, t]==0)
         if units[i].initial_duration>0
             remaining=if units[i].initial_on
                 max(0, min_up_i-units[i].initial_duration)
@@ -617,6 +638,9 @@ function _solve_exact_unit_disaggregation_impl(
             if total_count_deviation<=repair_limit
                 deviations=Dict((schedules[c].cluster, t)=>value(dp[c, t])-value(dm[c, t])
                 for c in eachindex(schedules), t in 1:T if abs(value(dp[c, t])-value(dm[c, t]))>tolerance)
+                repair_balance_residual=maximum(abs.(balance_candidate); init = 0.0)
+                repair_line_residual=L==0 ? 0.0 : maximum(value.(line_plus) .+ value.(line_minus); init = 0.0)
+                requires_redispatch=repair_balance_residual>tolerance || repair_line_residual>tolerance
                 return UnitDisaggregationResult(; feasible = true,
                     diagnostic = true,
                     commitment = round.(Int, value.(U)),
@@ -625,13 +649,14 @@ function _solve_exact_unit_disaggregation_impl(
                     power = value.(p),
                     reserve = value.(r),
                     line_flow = L==0 ? zeros(0, T) : value.(flows),
+                    requires_continuous_redispatch = requires_redispatch,
                     feedback = DisaggregationFeedback(; feasible = true,
                         failure_stage = :physical_commitment_repair,
                         affected_clusters = unique(x.cluster for x in candidates),
                         affected_periods = unique(x.period for x in candidates),
                         dispatch_deviation = deviations,
                         suggested_cuts = candidates,
-                        message = "bounded physical commitment repair: total count deviation $(round(total_count_deviation; digits=3))"))
+                        message = "bounded physical commitment repair: total count deviation $(round(total_count_deviation; digits=3)), balance_residual=$(round(repair_balance_residual; sigdigits=4)), line_residual=$(round(repair_line_residual; sigdigits=4))"))
             end
             lead=first(sort(candidates; by = x->(-x.magnitude, x.period, x.cluster, string(x.variable))))
             schedule=only(s for s in schedules if s.cluster==lead.cluster)
@@ -713,9 +738,9 @@ function solve_exact_unit_disaggregation(args...; kwargs...)
     end
 end
 
-function validate_disaggregation(r, schedules, units; tolerance = 1e-7)
+function validate_disaggregation(r, schedules, units; tolerance = 1e-7, network_data = nothing)
     schedules=schedules isa ClusterSchedule ? [schedules] : schedules
-    e=Dict(:commitment=>0.0, :startup=>0.0, :shutdown=>0.0, :power=>0.0, :line=>0.0)
+    e=Dict(:commitment=>0.0, :startup=>0.0, :shutdown=>0.0, :power=>0.0, :reserve=>0.0, :line=>0.0, :balance=>0.0)
     for s in schedules, t in eachindex(s.commitment)
 
         idx=findall(u->u.cluster==s.cluster, units)
@@ -723,8 +748,27 @@ function validate_disaggregation(r, schedules, units; tolerance = 1e-7)
         e[:startup]=max(e[:startup], abs(sum(r.startup[idx, t])-s.startup[t]))
         e[:shutdown]=max(e[:shutdown], abs(sum(r.shutdown[idx, t])-s.shutdown[t]))
         e[:power]=max(e[:power], abs(sum(r.power[idx, t])-s.power[t]))
+        if !isempty(s.reserve) && t <= length(s.reserve)
+            e[:reserve]=max(e[:reserve], max(0.0, s.reserve[t]-sum(r.reserve[idx, t])))
+        end
     end
-    return (valid = e[:commitment]==0&&e[:startup]==0&&e[:shutdown]==0&&e[:power]<=tolerance, errors = e)
+    if network_data !== nothing
+        L=size(network_data.ptdf, 1)
+        if L>0 && size(r.line_flow, 1)==L && !isempty(network_data.line_limits)
+            for l in 1:L, t in axes(r.line_flow, 2)
+                e[:line]=max(e[:line], max(0.0, abs(r.line_flow[l, t])-network_data.line_limits[l]))
+            end
+        end
+        fixed=network_data.fixed_injection
+        if size(fixed, 2)==size(r.power, 2) && !isempty(fixed)
+            for t in axes(r.power, 2)
+                e[:balance]=max(e[:balance], abs(sum(r.power[:, t])+sum(fixed[:, t])))
+            end
+        end
+    end
+    valid = e[:commitment]==0&&e[:startup]==0&&e[:shutdown]==0&&
+            e[:power]<=tolerance&&e[:reserve]<=tolerance&&e[:line]<=tolerance&&e[:balance]<=tolerance
+    return (valid = valid, errors = e)
 end
 
 function run_cluster_disaggregation(

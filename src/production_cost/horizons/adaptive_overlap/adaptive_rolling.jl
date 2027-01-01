@@ -27,6 +27,10 @@ function _overlap_limiting_factor(T_steady::Int, T_unit::Int, T_ramp::Int)
     return join(factors, "+")
 end
 
+# `withenv` mutates process-wide ENV. Serialize adaptive-overlap runs so two
+# concurrent solves cannot overwrite each other's PCM_* configuration.
+const _PCM_ADAPTIVE_ENV_LOCK = ReentrantLock()
+
 function execute_adaptive_overlap_pcm(formulation::AbstractPCMFormulation, policy::AdaptiveOverlapPolicy;
         cfg::PCMConfig = PCMConfig(), label::String = "")
     t_start_wall = time()
@@ -65,7 +69,8 @@ function execute_adaptive_overlap_pcm(formulation::AbstractPCMFormulation, polic
         push!(env_overrides, "PCM_TRAINING_FORMULATION" => "clustered")
     end
 
-    return withenv(env_overrides...) do
+    return lock(_PCM_ADAPTIVE_ENV_LOCK) do
+        withenv(env_overrides...) do
         Random.seed!(cfg.random_seed)
         d = load_pcm_excel_data(; data_file = data_file, network_constraints = cfg.network_constraints)
         apply_pcm_load_profile!(d.loads, cfg.load_profile)
@@ -160,8 +165,12 @@ function execute_adaptive_overlap_pcm(formulation::AbstractPCMFormulation, polic
                         maximum(sum(d.loads.load_curve[:, start_time:(start_time + exec_NT - 1)]; dims = 1))),
                     results = nothing)
             else
+                # The local reference intentionally ignores the inherited rolling
+                # boundary, so use the original problem boundary state rather
+                # than `current_units` (which at iteration k is the state at the
+                # start of interval k-1 and therefore one window stale).
                 solve_local_reference_commitment(
-                    d.loads, winds, current_units, d.lines, d.data_centers, d.config_param,
+                    d.loads, winds, d.units, d.lines, d.data_centers, d.config_param,
                     d.storages, scenarios_prob, d.hydros, start_time, exec_NT, max_overlap,
                     d.NB, d.NG, d.ND, d.NC, d.ND2, d.NL, d.NH, k; return_results = is_clustered)
             end
@@ -258,5 +267,6 @@ function execute_adaptive_overlap_pcm(formulation::AbstractPCMFormulation, polic
             else
                 nothing
             end)
+        end
     end
 end

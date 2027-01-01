@@ -51,12 +51,14 @@ end
 function parse_methods(value::AbstractString)
     raw = [strip(item) for item in split(value, ',') if !isempty(strip(item))]
     isempty(raw) && throw(ArgumentError("At least one method must be provided"))
+    canonical = String[]
     for item in raw
         key = Symbol(lowercase(replace(item, "-" => "_", " " => "_")))
         key in first.(ModuleUnitCommitmentToolkit.DISAGGREGATION_STRESS_METHODS) ||
             throw(ArgumentError("Unsupported method '$item'"))
+        push!(canonical, String(key))
     end
-    return String.(raw)
+    return canonical
 end
 
 method_label(method::AbstractString) = Dict(string(k) => v
@@ -131,7 +133,8 @@ function generate_stress_window(physical_units, clusters, hour_start::Int, windo
                            else
                                max(1, physical_units[gid].min_down)
                            end),
-                           on_state[gid] ? physical_units[gid].p_min : 0.0) for gid in 1:NG]
+                           on_state[gid] ?
+                           clamp(power_state[gid], physical_units[gid].p_min, physical_units[gid].p_max) : 0.0) for gid in 1:NG]
 
     next_on = copy(on_state)
     next_elapsed = copy(elapsed_state)
@@ -245,8 +248,12 @@ function generate_stress_window(physical_units, clusters, hour_start::Int, windo
             Z_all[gid, :] .= path_z[j, :]
             P_all[gid, :] .= p_vec
             R_all[gid, :] .= r_vec
-            next_on[gid] = local_on[j]
-            next_elapsed[gid] = local_elapsed_end[j]
+            # The physical unit follows the assigned residence path, which may
+            # differ from the unassigned local_on trajectory. Persist the path's
+            # boundary state so the next window is consistent with this window.
+            boundary_path = path_by_gid[gid]
+            next_on[gid] = boundary_path.u[T] == 1
+            next_elapsed[gid] = boundary_path.age[T]
             next_power[gid] = p_vec[T]
         end
 
@@ -286,13 +293,14 @@ function aggregate_stress_summary(window_rows::DataFrame, horizons::Vector{Int},
             total = horizon_totals[method]
             elapsed = Float64.(m_subset.elapsed_sec)
             feasible_windows = count(Bool.(m_subset.feasible))
+            n_actual = max(nrow(m_subset), 1)
             push!(rows,
                 (horizon_hours = horizon, windows = n_windows, method = method, method_label = method_label(method),
-                    total_time_sec = total, mean_window_time_sec = total / max(n_windows, 1),
-                    mean_window_time_ms = 1000.0 * total / max(n_windows, 1),
-                    median_window_time_ms = 1000.0 * median(elapsed),
+                    total_time_sec = total, mean_window_time_sec = total / max(n_actual, 1),
+                    mean_window_time_ms = 1000.0 * total / max(n_actual, 1),
+                    median_window_time_ms = isempty(elapsed) ? NaN : 1000.0 * median(elapsed),
                     max_window_time_ms = 1000.0 * maximum(elapsed; init = 0.0), feasible_windows = feasible_windows,
-                    success_rate_pct = 100.0 * feasible_windows / max(n_windows, 1),
+                    success_rate_pct = 100.0 * feasible_windows / n_actual,
                     speedup_vs_lp_fixed_global = isfinite(base) && total > 0 ? base / total : NaN,
                     relative_to_fastest = total > 0 ? total / fastest : NaN))
         end

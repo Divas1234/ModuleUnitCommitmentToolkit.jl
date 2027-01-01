@@ -160,6 +160,13 @@ end
 function add_master_supply_adequacy_constraints!(
         scuc_masterproblem::Model, NT::Int64, NG::Int64, ND::Int64, NW::Int64, units::unit, loads::load,
         winds::wind; storages = nothing, NC::Int64 = 0, NS::Int64 = 1, consider_bess::Int64 = 0)
+    # `sum(p_max x) + conservative_wind >= demand` is only a valid strengthening
+    # when load shedding is forbidden. The recourse model always defines a
+    # penalized load-shedding slack (`Δpd`), so this cut can exclude optimal
+    # shedding solutions and is therefore opt-in.
+    if get(ENV, "BENDERS_ENABLE_SUPPLY_ADEQUACY_CUTS", "0") == "0"
+        return nothing
+    end
     x = scuc_masterproblem[:x]
     wind_capacity = isempty(winds.p_max) ? 0.0 : sum(winds.p_max[:, 1])
     conservative_wind = [minimum(winds.scenarios_curve[:, t]) * wind_capacity for t in 1:NT]
@@ -172,6 +179,7 @@ function add_master_supply_adequacy_constraints!(
                haskey(JuMP.object_dictionary(scuc_masterproblem), :κ⁻)
     max_bess_discharge = use_bess ? sum(storages.p⁻; init = 0.0) : 0.0
     if any(t -> max_fleet_pmax + max_bess_discharge + conservative_wind[t] < demand[t], 1:NT)
+        @warn "Benders supply adequacy cuts skipped: fleet plus conservative wind cannot cover demand in every period" max_fleet_pmax max_bess_discharge
         return nothing
     end
 
@@ -197,7 +205,7 @@ function add_master_supply_adequacy_constraints!(
 end
 
 function add_master_frequency_feasibility_cuts!(scuc_masterproblem::Model, NT::Int64, NG::Int64, units::unit,
-        config_param::config; Δp_contingency::Real = maximum(units.p_max))
+        config_param::config; Δp_contingency::Real = define_contingency_size(units, NG))
     if config_param.consider_frequency_control == 0 || !haskey(JuMP.object_dictionary(scuc_masterproblem), :x)
         return nothing
     end
@@ -278,7 +286,7 @@ function _collect_cover_logic_masks!(covers::Set{BitVector}, weights::Vector{Flo
 end
 
 """
-    add_master_frequency_logic_cuts!(scuc_masterproblem, NT, NG, units, config_param; winds = nothing, Δp_contingency = maximum(units.p_max))
+    add_master_frequency_logic_cuts!(scuc_masterproblem, NT, NG, units, config_param; winds = nothing, Δp_contingency = define_contingency_size(units, NG))
 
 Exploit the commitment-only, monotone structure of frequency security constraints
 (`RoCoF`, `QSS`, and `H–D` cuts depend solely on `x[:, t]`) to add exact logic cuts:
@@ -287,7 +295,7 @@ Exploit the commitment-only, monotone structure of frequency security constraint
 """
 function add_master_frequency_logic_cuts!(
         scuc_masterproblem::Model, NT::Int64, NG::Int64, units::unit, config_param::config;
-        winds = nothing, Δp_contingency::Real = maximum(units.p_max))
+        winds = nothing, Δp_contingency::Real = define_contingency_size(units, NG))
     if config_param.consider_frequency_control == 0 ||
        !haskey(JuMP.object_dictionary(scuc_masterproblem), :x) ||
        !uc_env_bool("BENDERS_ENABLE_FREQUENCY_LOGIC_CUTS", true)

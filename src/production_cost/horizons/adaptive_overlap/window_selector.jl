@@ -253,8 +253,9 @@ function compute_adaptive_overlap_window(
     #STUB:  3. Net Load ramping & uncertainty event detection (净负荷视角)
     is_ramp, T_ramp = detect_ramp_events_and_overlap(loads, winds, start_time, exec_NT, max_overlap)
 
-    # Composite overlap calculation
-    T_overlap_raw = max(T_steady, T_ramp)
+    # Composite overlap calculation. T_unit is the remaining mandatory residence
+    # at the boundary and must be covered by the overlap just like T_steady/T_ramp.
+    T_overlap_raw = max(T_steady, T_unit, T_ramp)
     T_overlap = clamp(T_overlap_raw, min_overlap, max_overlap)
 
     # Ensure total window does not exceed remaining simulation time
@@ -266,7 +267,7 @@ function compute_adaptive_overlap_window(
         println("[AdaptiveOverlap] interval=$(interval_scheduling_id) start=$(start_time) mode=$(steady_state_mode)")
         println("  steady-state criterion: T_steady=$(T_steady), epsilon=$(epsilon), alpha=$(alpha)")
         println("  physical criteria: T_unit_start=$(T_unit), ramp_event=$(is_ramp), T_ramp=$(T_ramp)")
-        println("  final criterion: max(T_steady=$(T_steady), T_ramp=$(T_ramp))=$(T_overlap_raw); clamped_final=$(T_overlap), solved_horizon=$(exec_NT + T_overlap)",)
+        println("  final criterion: max(T_steady=$(T_steady), T_unit=$(T_unit), T_ramp=$(T_ramp))=$(T_overlap_raw); clamped_final=$(T_overlap), solved_horizon=$(exec_NT + T_overlap)",)
     end
 
     return T_overlap, is_ramp, T_steady, T_unit, T_ramp

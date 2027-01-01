@@ -46,47 +46,60 @@ function plot_fig1_overview(df::DataFrame, outdir::String)
     x = collect(1:nrow(df))
     labels = horizon_labels(df)
     xt = (x, labels)
+    n_h = nrow(df)
+    share_max = max(maximum(Float64.(df.fast_time_share_pct); init = 0.0),
+        maximum(Float64.(df.exact_time_share_pct); init = 0.0),
+        maximum(Float64.(df.disaggregation_time_share_pct); init = 0.0), 0.1)
 
     # (a) Disaggregation runtime share of the full PCM runtime
     p1 = bar(
         x .- 0.25, df.fast_time_share_pct; bar_width = 0.23, color = C_FAST, label = "Fast path", legend = :topright,
-        title = "(a) Share of full PCM runtime", ylabel = "Share of PCM runtime (%)", xticks = xt, xlims = (0.4, 4.6))
+        title = "(a) Share of full PCM runtime", ylabel = "Share of PCM runtime (%)", xticks = xt,
+        xlims = (0.4, n_h + 0.6))
     bar!(p1, x, df.exact_time_share_pct; bar_width = 0.23, color = C_EXACT, label = "Exact path")
     bar!(p1, x .+ 0.25, df.disaggregation_time_share_pct; bar_width = 0.23,
         color = C_TOTAL, label = "Disaggregation total")
-    annotate_bars!(p1, x .- 0.25, df.fast_time_share_pct; fmt = "%.2f", dy = 0.04, yspan = 2.6, fontsize = 7)
-    annotate_bars!(p1, x, df.exact_time_share_pct; fmt = "%.2f", dy = 0.04, yspan = 2.6, fontsize = 7)
-    annotate_bars!(p1, x .+ 0.25, df.disaggregation_time_share_pct; fmt = "%.2f", dy = 0.04, yspan = 2.6, fontsize = 7)
-    plot!(p1; ylims = (0, 3.15))
+    annotate_bars!(p1, x .- 0.25, df.fast_time_share_pct; fmt = "%.2f", dy = 0.04, yspan = share_max, fontsize = 7)
+    annotate_bars!(p1, x, df.exact_time_share_pct; fmt = "%.2f", dy = 0.04, yspan = share_max, fontsize = 7)
+    annotate_bars!(p1, x .+ 0.25, df.disaggregation_time_share_pct; fmt = "%.2f", dy = 0.04, yspan = share_max, fontsize = 7)
+    plot!(p1; ylims = (0, share_max * 1.25))
 
     # (b) Mean runtime per disaggregation call
+    call_max = max(maximum(Float64.(df.fast_mean_call_ms); init = 0.0),
+        maximum(Float64.(df.exact_mean_call_ms); init = 0.0), 1.0)
     p2 = bar(
         x .- 0.18, df.fast_mean_call_ms; bar_width = 0.33, color = C_FAST, label = "Fast path", legend = :topright,
-        title = "(b) Mean runtime per call", ylabel = "Mean call time (ms)", xticks = xt, xlims = (0.4, 4.6))
+        title = "(b) Mean runtime per call", ylabel = "Mean call time (ms)", xticks = xt, xlims = (0.4, n_h + 0.6))
     bar!(p2, x .+ 0.18, df.exact_mean_call_ms; bar_width = 0.33, color = C_EXACT, label = "Exact path")
-    annotate_bars!(p2, x .- 0.18, df.fast_mean_call_ms; fmt = "%.0f", dy = 0.02, yspan = 250, fontsize = 7)
-    annotate_bars!(p2, x .+ 0.18, df.exact_mean_call_ms; fmt = "%.0f", dy = 0.02, yspan = 250, fontsize = 7)
-    plot!(p2; ylims = (0, 265))
+    annotate_bars!(p2, x .- 0.18, df.fast_mean_call_ms; fmt = "%.0f", dy = 0.02, yspan = call_max, fontsize = 7)
+    annotate_bars!(p2, x .+ 0.18, df.exact_mean_call_ms; fmt = "%.0f", dy = 0.02, yspan = call_max, fontsize = 7)
+    plot!(p2; ylims = (0, call_max * 1.25))
 
     # (c) PCM runtime vs number of rolling windows (log-scale x)
     windows = Float64.(df.windows)
     runtime = Float64.(df.pcm_runtime_sec)
+    win_min, win_max = extrema(windows)
+    run_max = maximum(runtime; init = 1.0)
+    tick_vals = collect(windows)
+    tick_labels = [@sprintf("%d\n%d h", Int(round(w)), Int(h))
+                   for (w, h) in zip(df.windows, df.horizon_hours)]
     p3 = plot(
         windows, runtime; seriestype = :scatter, color = C_TOTAL, markersize = 6.5, markershape = :circle, label = "",
         title = "(c) PCM runtime scaling", xlabel = "Number of rolling windows", ylabel = "Full PCM runtime (s)",
-        xscale = :log10, xticks = ([3, 7, 30, 365], ["3\n72 h", "7\n168 h", "30\n720 h", "365\n8760 h"]),
-        xlims = (2.2, 480), ylims = (-120, 2780), legend = false)
+        xscale = :log10, xticks = (tick_vals, tick_labels),
+        xlims = (win_min / 1.35, win_max * 1.35), ylims = (0, run_max * 1.18), legend = false)
     plot!(p3, windows, runtime; seriestype = :line, color = C_TOTAL, linewidth = 1.4, label = "")
     for (xi, yi) in zip(windows, runtime)
-        annotate!(p3, xi, yi + (yi > 1000 ? 210 : 95), text(@sprintf("%.1f s", yi), 8, :black, :center, :bottom))
+        annotate!(p3, xi, yi + run_max * 0.08, text(@sprintf("%.1f s", yi), 8, :black, :center, :bottom))
     end
 
     # (d) Composition of disaggregation time (fast vs exact)
     fast_share = Float64.(df.fast_share_of_disaggregation_pct)
     exact_share = Float64.(df.exact_share_of_disaggregation_pct)
+    comp_max = max(maximum(fast_share .+ exact_share; init = 100.0), 1.0)
     p4 = bar(x, fast_share; bar_width = 0.58, color = C_FAST, label = "Fast path",
         title = "(d) Composition of disaggregation time", ylabel = "Share of disaggregation time (%)",
-        xticks = xt, xlims = (0.4, 4.6), ylims = (0, 124))
+        xticks = xt, xlims = (0.4, n_h + 0.6), ylims = (0, comp_max * 1.2))
     bar!(p4, x, exact_share; bar_width = 0.58, bottom = fast_share, color = C_EXACT, label = "Exact path")
     for (i, (fs, es)) in enumerate(zip(fast_share, exact_share))
         if fs > 10
@@ -118,9 +131,12 @@ function plot_fig2_window_resolution(df::DataFrame, outdir::String)
     exact_pct = 100 .* exact_success ./ totals
     fallback_pct = 100 .* fallback ./ totals
 
+    n_h = nrow(df)
+    pct_max = max(maximum(fast_pct .+ exact_pct .+ fallback_pct; init = 100.0), 100.0)
     p = bar(x, fast_pct; bar_width = 0.58, color = C_FAST, label = "Fast-path success",
         title = "(a) Resolution of clustered PCM windows across horizons", ylabel = "Share of windows (%)",
-        xlabel = "Scheduling horizon", xticks = (x, labels), xlims = (0.45, 4.95), ylims = (0, 138), legend = :top)
+        xlabel = "Scheduling horizon", xticks = (x, labels), xlims = (0.45, n_h + 0.55),
+        ylims = (0, pct_max * 1.18), legend = :top)
     bar!(p, x, exact_pct; bar_width = 0.58, bottom = fast_pct, color = C_EXACT, label = "Exact-path resolution")
     bar!(p, x, fallback_pct; bar_width = 0.58, bottom = fast_pct .+ exact_pct,
         color = C_FALLBACK, label = "Single-unit fallback")
@@ -136,13 +152,14 @@ function plot_fig2_window_resolution(df::DataFrame, outdir::String)
         if fb > 3
             annotate!(p, i + 0.37, fs + es + fb / 2, text(@sprintf("%d (%.1f%%)", fallback[i], fb), 7, :black, :left))
         end
-        annotate!(p, i, 102, text(@sprintf("n = %d", totals[i]), 8, :black, :center))
+        annotate!(p, i, pct_max * 1.02, text(@sprintf("n = %d", totals[i]), 8, :black, :center))
     end
 
     # Inset-style companion: absolute window counts
+    total_max = max(maximum(totals; init = 1), 1)
     p2 = bar(x, fast_success; bar_width = 0.58, color = C_FAST, label = "Fast-path success",
         title = "(b) Absolute number of windows", ylabel = "Number of PCM windows", xlabel = "Scheduling horizon",
-        xticks = (x, labels), xlims = (0.45, 4.55), ylims = (0, maximum(totals) * 1.22), legend = :topleft)
+        xticks = (x, labels), xlims = (0.45, n_h + 0.55), ylims = (0, total_max * 1.22), legend = :topleft)
     bar!(
         p2, x, exact_success; bar_width = 0.58, bottom = fast_success, color = C_EXACT, label = "Exact-path resolution")
     bar!(p2, x, fallback; bar_width = 0.58, bottom = fast_success .+ exact_success,
@@ -162,30 +179,37 @@ end
 function plot_fig3_workload(df::DataFrame, outdir::String)
     x = collect(1:nrow(df))
     labels = horizon_labels(df)
+    n_h = nrow(df)
+    time_max = max(maximum(Float64.(df.fast_time_sec) .+ Float64.(df.exact_time_sec); init = 1.0), 0.1)
 
     # (a) Accumulated disaggregation runtime by technique
     p1 = bar(x .- 0.18, Float64.(df.fast_time_sec); bar_width = 0.33, color = C_FAST, label = "Fast path",
         title = "(a) Disaggregation runtime by technique", ylabel = "Accumulated call time (s)",
-        xlabel = "Scheduling horizon", xticks = (x, labels), xlims = (0.45, 4.55), ylims = (0, 42), legend = :topleft)
+        xlabel = "Scheduling horizon", xticks = (x, labels), xlims = (0.45, n_h + 0.55),
+        ylims = (0, time_max * 1.25), legend = :topleft)
     bar!(p1, x .+ 0.18, Float64.(df.exact_time_sec); bar_width = 0.33, color = C_EXACT, label = "Exact path")
     for i in x
         fast_t = Float64(df.fast_time_sec[i])
         exact_t = Float64(df.exact_time_sec[i])
-        annotate!(p1, i - 0.18, fast_t + 0.55, text(@sprintf("%.2f", fast_t), 7, :black, :center, :bottom))
-        annotate!(p1, i + 0.18, exact_t + 0.55, text(@sprintf("%.2f", exact_t), 7, :black, :center, :bottom))
-        annotate!(p1, i, max(fast_t, exact_t) + 4.2, text(
+        annotate!(p1, i - 0.18, fast_t + time_max * 0.03, text(@sprintf("%.2f", fast_t), 7, :black, :center, :bottom))
+        annotate!(p1, i + 0.18, exact_t + time_max * 0.03, text(@sprintf("%.2f", exact_t), 7, :black, :center, :bottom))
+        annotate!(p1, i, max(fast_t, exact_t) + time_max * 0.16, text(
             @sprintf("total %.2f s", fast_t + exact_t), 7, :black, :center, :bottom))
     end
-    plot!(p1; ylims = (0, 43))
+    plot!(p1; ylims = (0, time_max * 1.35))
 
     # (b) Invocation and success counts (log scale)
     counts_fast_calls = Float64.(df.fast_calls)
     counts_fast_succ = Float64.(df.fast_successes)
     counts_exact_calls = Float64.(df.exact_calls)
     counts_exact_succ = Float64.(df.exact_successes)
+    count_max = max(maximum(vcat(counts_fast_calls, counts_exact_calls); init = 1.0), 1.0)
+    count_min = max(minimum(vcat(counts_fast_calls, counts_exact_calls, counts_fast_succ, counts_exact_succ);
+        init = 1.0), 0.5)
     p2 = plot(x, counts_fast_calls; seriestype = :line, color = C_FAST, markershape = :circle, label = "Fast calls",
         title = "(b) Invocation and success counts", ylabel = "Count (log scale)", xlabel = "Scheduling horizon",
-        xticks = (x, labels), xlims = (0.6, 4.75), yscale = :log10, ylims = (0.7, 700), legend = :topleft)
+        xticks = (x, labels), xlims = (0.6, n_h + 0.75), yscale = :log10,
+        ylims = (max(0.1, count_min * 0.8), count_max * 2.0), legend = :topleft)
     plot!(p2, x, counts_fast_succ; seriestype = :line, color = C_FAST,
         linestyle = :dash, markershape = :square, label = "Fast successes")
     plot!(

@@ -176,8 +176,13 @@ if !isdefined(@__MODULE__, :_PCM_CLUSTERED_ADAPTER_INCLUDED)
                     fixed[Int(hydros.locatebus[h]), t]+=results["hydros_output"][(scenario - 1) * NH + h, t]
                 end
             end
-            # Capture any remaining modeled injection at the slack bus.
+            # Capture any remaining modeled injection at the slack bus. A large
+            # residual means the modeled balance does not close; warn instead of
+            # silently hiding it behind the slack injection.
             residual=-vec(sum(results["p₀"][rows, :]; dims = 1))-vec(sum(fixed; dims = 1))
+            if maximum(abs.(residual); init = 0.0) > tolerance
+                @warn "Clustered PCM physical balance residual absorbed at slack bus" scenario=maximum(abs.(residual); init = 0.0)
+            end
             fixed[1, :].+=residual
             net=NetworkData(; buses = collect(1:NB), ptdf = gsdf===nothing ? zeros(0, NB) : Matrix{Float64}(gsdf),
                 line_limits = limits, fixed_injection = fixed)

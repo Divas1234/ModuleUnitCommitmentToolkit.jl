@@ -71,15 +71,24 @@ function solve_ccg_unit_commitment(; input::Union{Symbol, AbstractString} = :exc
         best_lower_bound = max(best_lower_bound, current_lower_bound)
         if all_recourse_feasible
             recourse_costs = [evaluation[s].recourse_cost for s in 1:data.NS]
-            worst_recourse_cost, worst_probability = worst_case_expected_value(
-                recourse_costs, data.dro.nominal_probability,
-                data.dro.enabled ? data.dro.radius : 0.0, data.dro.distance_matrix)
-            current_upper_bound = first_stage.cost + worst_recourse_cost
-            if current_upper_bound < best_upper_bound
-                best_upper_bound = current_upper_bound
-                best_model = master_model
-                best_evaluation = evaluation
-                best_active_scenarios = copy(selected)
+            worst_case_certified = true
+            worst_recourse_cost, worst_probability = try
+                worst_case_expected_value(
+                    recourse_costs, data.dro.nominal_probability,
+                    data.dro.enabled ? data.dro.radius : 0.0, data.dro.distance_matrix)
+            catch err
+                @warn "CCG separation could not certify the worst-case distribution; upper bound is not updated this iteration" exception = (err, catch_backtrace())
+                worst_case_certified = false
+                (NaN, copy(data.dro.nominal_probability))
+            end
+            if worst_case_certified
+                current_upper_bound = first_stage.cost + worst_recourse_cost
+                if current_upper_bound < best_upper_bound
+                    best_upper_bound = current_upper_bound
+                    best_model = master_model
+                    best_evaluation = evaluation
+                    best_active_scenarios = copy(selected)
+                end
             end
         else
             worst_probability = copy(data.dro.nominal_probability)
@@ -100,7 +109,8 @@ function solve_ccg_unit_commitment(; input::Union{Symbol, AbstractString} = :exc
 
         bounds_consistent = isfinite(best_upper_bound) &&
                             best_lower_bound <= best_upper_bound + 1e-4 * (abs(best_upper_bound) + 1.0)
-        if all_recourse_feasible && ((bounds_consistent && gap <= gap_tolerance) || isempty(scenarios_to_add))
+        if all_recourse_feasible && isfinite(best_upper_bound) &&
+           ((bounds_consistent && gap <= gap_tolerance) || isempty(scenarios_to_add))
             exported_active_scenarios = isempty(best_active_scenarios) ? selected : best_active_scenarios
             cost_summary = export_ccg_schedule_results(best_model, data, exported_active_scenarios)
             println("\n====================================================")
@@ -113,6 +123,11 @@ function solve_ccg_unit_commitment(; input::Union{Symbol, AbstractString} = :exc
             return (status = "converged", model = best_model, evaluation = best_evaluation, data = best_data,
                 history = history, active_scenarios = exported_active_scenarios, upper_bound = best_upper_bound,
                 lower_bound = best_lower_bound, gap = gap, cost_summary = cost_summary)
+        end
+
+        if all_recourse_feasible && isempty(scenarios_to_add) && !isfinite(best_upper_bound)
+            println("All scenarios are internalized but the DRO upper bound could not be certified; stopping.")
+            break
         end
 
         append!(selected, scenarios_to_add)

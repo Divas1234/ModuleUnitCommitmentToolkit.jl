@@ -120,7 +120,8 @@ function validate_wasserstein_inputs(
 end
 
 function worst_case_probabilities(
-        costs::Vector{Float64}, nominal_probability::Vector{Float64}, radius::Float64, distance_matrix::Matrix{Float64})
+        costs::Vector{Float64}, nominal_probability::Vector{Float64}, radius::Float64, distance_matrix::Matrix{Float64};
+        throw_on_failure::Bool = true)
     # Transport LP interpretation: move nominal probability mass across the finite
     # scenario support subject to a Wasserstein budget, maximizing expected recourse
     # cost. The resulting destination mass is the adversarial probability vector.
@@ -128,7 +129,10 @@ function worst_case_probabilities(
     length(costs) == 1 && return probability
     radius <= eps(Float64) && return probability
 
-    model = build_uc_model(; silent = true, attributes = ("OutputFlag" => 0, "Threads" => 1))
+    # The separation LP is an internal helper; do not inherit an outer solve's
+    # short time limit, which could silently downgrade the worst-case bound.
+    model = build_uc_model(;
+        options = nothing, silent = true, attributes = ("OutputFlag" => 0, "Threads" => 1))
 
     scenario_count = length(costs)
     @variable(model, transport[1:scenario_count, 1:scenario_count] >= 0)
@@ -138,19 +142,28 @@ function worst_case_probabilities(
     @objective(model, Max, sum(costs[j] * transport[i, j] for i in 1:scenario_count, j in 1:scenario_count))
 
     optimize!(model)
-    if termination_status(model) != MOI.OPTIMAL
-        @warn "Wasserstein worst-distribution LP did not solve to optimality; using nominal distribution" status = termination_status(model)
+    status = termination_status(model)
+    if status != MOI.OPTIMAL
+        if throw_on_failure
+            error(
+                "Wasserstein worst-distribution LP did not solve to optimality (status=$status); " *
+                "a valid DRO upper bound cannot be certified from the nominal distribution."
+            )
+        end
+        @warn "Wasserstein worst-distribution LP did not solve to optimality; using nominal distribution" status = status
         return probability
     end
 
     worst_probability = [sum(value(transport[i, j]) for i in 1:scenario_count) for j in 1:scenario_count]
-    worst_probability = [abs(v) <= 1e-9 && v < 0 ? 0.0 : v for v in worst_probability]
+    worst_probability = [v < 0 ? 0.0 : v for v in worst_probability]
     return normalize_probability(worst_probability)
 end
 
 function worst_case_expected_value(
-        costs::Vector{Float64}, nominal_probability::Vector{Float64}, radius::Float64, distance_matrix::Matrix{Float64})
-    probability = worst_case_probabilities(costs, nominal_probability, radius, distance_matrix)
+        costs::Vector{Float64}, nominal_probability::Vector{Float64}, radius::Float64, distance_matrix::Matrix{Float64};
+        throw_on_failure::Bool = true)
+    probability = worst_case_probabilities(
+        costs, nominal_probability, radius, distance_matrix; throw_on_failure = throw_on_failure)
     return sum(probability .* costs), probability
 end
 
